@@ -9,7 +9,7 @@ There are no users depending on a stable interface yet, and the useful question 
 
 ## Decision
 
-Flow Audit does not use semantic versioning. A version marks progress towards a milestone: `0.4.0` Demo 1, `0.5.0` Client-ready, `0.6.0` Order-to-cash. A patch number such as `0.3.x` may include features. Each milestone ends with a release that holds only corrections. The `0.5.5` candidate is not tagged; `0.6.0` will hold its corrections.
+Flow Audit does not use semantic versioning. A version marks progress towards a milestone: `0.4.0` Demo 1, `0.5.0` Client-ready, `0.6.0` Order-to-cash. A patch number such as `0.3.x` may include features. Each milestone ends with a release that holds only corrections. A candidate (such as `0.3.6`, `0.4.5` or `0.5.5`) is tagged; the next milestone release holds its corrections.
 
 ## Consequences
 

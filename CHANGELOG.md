@@ -6,7 +6,7 @@ release.
 
 ## 0.5.5 — 2026-11-12
 
-Candidate for Order-to-cash. The engine reads a billing export and reports the patterns beyond activation. Their hours stay out of the labelled total (977.6 h gross, 925.9 h net). Not tagged. The site's sixth-system journey (S-21) and the comprehension test (S-23) are still open.
+Candidate for Order-to-cash. The engine reads a billing export and reports the patterns beyond activation. Their hours stay out of the labelled total (977.6 h gross, 925.9 h net). Tagged as a candidate; `0.6.0` holds its corrections. The site's sixth-system journey (S-21) and the comprehension test (S-23) are still open.
 
 - A fifth export, `billing.jsonl` (9,661 charges on the demo): when billing started, credits and an equipment line. No amounts (M6-04, M1-06). The mapping has a `billing` block. A missing export does not count as "activated but not billed".
 - R06 stuck order (50) and R07 activated but not billed (40, days apart from hours). Also R08 billing before activation (10), R09 credit on a failed activation (15) and R21 equipment with no charge line (10) (M3-10, M3-11).

@@ -60,7 +60,7 @@ The code was written with AI coding agents (Claude Code and Grok). I directed th
 
 ## Status
 
-Early-stage technical demo, under construction (0.5.5 candidate, not tagged). All data is **synthetic** (5,000 made-up orders). Hours (977.6 h gross, 925.9 h net for R01 to R04) are an **estimate** from example rates, not a measurement at any operator.
+Early-stage technical demo, under construction (0.5.5, Order-to-cash candidate). All data is **synthetic** (5,000 made-up orders). Hours (977.6 h gross, 925.9 h net for R01 to R04) are an **estimate** from example rates, not a measurement at any operator.
 
 ## What it will do
 
