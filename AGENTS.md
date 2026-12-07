@@ -7,9 +7,8 @@
   writes `findings.json` (`findings/2`), `report.html`, `findings.csv`, `quality.json` and `manifest.json`, including the
   assumptions table, the story of one order, an order lookup and the net total. New findings stay out of the
   977.6 h gross / 925.9 h net. On the stub, rules that need the catalog, process history or billing are not
-  evaluated. Data files use snake_case keys (TS stays camelCase). What is left is
-  `../specs/backlog.md` (S-21, S-23, and the 0.6.x cards). Closed
-  cards are in `../specs/done/`; if they disagree with the backlog, `done/` wins.
+  evaluated. Data files use snake_case keys (TS stays camelCase). What is left (S-21, S-23, and the 0.6.x cards) is tracked in
+  the planning notes (kept outside this repository).
 - This version is English only: code, docs, CLI and report. Spanish and Portuguese output
   come later (backlog L-01).
 - Read `README.md`, then `docs/product.md`, then `docs/architecture/`.
@@ -17,16 +16,14 @@
 - A new finding is a new rule under `domain/rules/`; never hardcode it in the renderer.
 - Every rule follows the contract in `docs/architecture/rules.md`: signal, evidence, formula.
 - The report is one self-contained file: no CDN, no external fonts, no build step. It speaks
-  to someone outside telecom and follows the approved design in `../specs/design/` (generic
+  to someone outside telecom and follows the approved site design (generic
   system names, one colour per system; backlog S-11).
 - Only synthetic data is committed. Client evidence never enters the repo or its history.
 - The engine is MIT. Never vendor, copy or import third-party code; the systems it reads
   are reached over HTTP only (`THIRD-PARTY.md`). The boundary is a test, not a promise.
 - Impact rates are configuration, not constants: every number in the report must be replaceable.
-- When you close a backlog card, move it with its Result to `../specs/done/<milestone>.md`
-  and update the "Where we are" section of `README.md` and `../specs/estado.html` in the
-  same change; `../specs/backlog.md` (what is left) and `../specs/done/` (what is built)
-  win if they disagree.
+- When you close a backlog card, record its Result in the planning notes (kept outside this repository)
+  and update the "Where we are" section of `README.md` in the same change.
 - Tests: `deno test`. Run them before proposing a change.
 - Commits: the `commit-msg` hook enforces the format (`<type>: <summary>`, why + `Changes:`).
 - Do not push, tag or publish without explicit approval.

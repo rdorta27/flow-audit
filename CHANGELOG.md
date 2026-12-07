@@ -211,13 +211,13 @@ A corrections release: nothing new in the engine, and the public texts now say w
   `docs/architecture/rules.md` (R03's formula and `days_stuck`) agree with the site.
 - CLI: `--lang` removed from `deno task audit`; the engine is English only (backlog L-01).
 - Docs: the R04 figure (USD 1,590), `AGENTS.md` and the README describe what exists today;
-  finished cards moved to `../specs/done/`.
+  finished cards moved to the planning notes.
 
 - Docs: R04's Demo 1 cost is USD 1,590 (decision (b): duplicate activations counted from the
   correlated activations) in `docs/architecture/rules.md` and the backlog; USD 1,350 is only
   the figure for a source without activations. `AGENTS.md` and the README describe what
   exists today (three readers, correlation, R04).
-- Planning: finished cards moved to `../specs/done/`, one file per milestone (`m0-log.md` is
+- Planning: finished cards moved to the planning notes, one file per milestone (`m0-log.md` is
   now `done/m0.md`; links in `THIRD-PARTY.md` and ADR 0003 updated); the backlog keeps only
   pending work, with full cards, a "Start here" section for newcomers and rules for working
   a card in parallel. R03 and BPM file ingest move to Client-ready (D-05).
@@ -282,7 +282,7 @@ ingest adapter, rule or generated report yet — that is M1 onward.
 
 ### Changed
 
-- The plan moves from six phases to milestones M0–M5 (`../specs/flow-audit_BACKLOG.md`):
+- The plan moves from six phases to milestones M0–M5 (in the planning notes):
   validate one integration candidate, one read-only adapter, correlation, one rule, one report.
 - Status lines in README, AGENTS and docs now name the version and milestone.
 - This version is declared English only; Spanish and Portuguese output are deferred.
