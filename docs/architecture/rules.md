@@ -1,9 +1,8 @@
 # Rule catalogue
 
-Status: R01 to R05 are implemented (`src/domain/rules/r01.ts` to `r05.ts`) and registered in `src/domain/rules/index.ts`. Severity is shared (`src/domain/rules/severity.ts`). A rule reads the correlated orders, the config and, when it needs them, a `RuleContext` (the whole correlation and the catalog). R04 is the first rule (milestone Demo 1) and its
-Demo 1 specification is written below. The rules below are the five
-findings the demo reports. Each one must be defensible: a signal, the
-evidence that proves it and a formula that turns it into hours.
+Status: R01 to R05 are specified below. R06 to R21 and the catalog checks C01 to C05 are implemented and registered in `src/domain/rules/index.ts`; their hours stay out of the order-to-activate total (see the table at the end). Severity is shared (`src/domain/rules/severity.ts`). A rule reads the correlated orders, the config and, when it needs them, a `RuleContext` (the whole correlation, the catalog, and whether a billing export was read). R04 is the first rule (milestone Demo 1) and its
+Demo 1 specification is written below. Each rule must be defensible: a signal, the
+evidence that proves it and a formula. Hours, when there are any, come from example rates.
 
 ## Rule contract
 
@@ -36,7 +35,7 @@ Severity is derived from impact, not declared by hand.
 
 ## R01 — Provisioning fallout without retry
 
-**Rule version.** `R01@1`.
+**Rule version.** `R01@2`. A run whose only failures are excluded (permanent or maintenance) still returns the finding, with zero charged orders and the excluded counts filled in.
 
 **Signal.** An activation attempt ends `failed` and no later attempt exists for the same
 **product order item** within `thresholds.retry_window_hours` (default 24), while the service
@@ -90,7 +89,7 @@ The error class is a declaration of the client, not something the engine learns.
 
 ## R02 — Missing catalog attribute forces a manual check
 
-**Rule version.** `R02@1`. Needs the catalog (CAT) and the process tasks (BPM): both come from
+**Rule version.** `R02@2`. When an order has more than one item, the order counts once if at least one item's spec lacks the attribute. An unconfirmed requirement (`confirmed: false`) is `to_validate`, uses the low end of `manual_minutes`, and stays out of the total. The demo declares the requirement confirmed, so it stays 4,167 orders and 347.3 h. Needs the catalog (CAT) and the process tasks (BPM): both come from
 the file exports; the TMF stub serves neither, so over `--source stub` the rule does not run.
 
 **Signal.** The contract is a declared list, `rules.r02.activation_requirements` in
@@ -117,7 +116,7 @@ hours = affected × manual_minutes / 60
 
 **Known limits.** A manual task can be deliberate (engineering approval). Only the task named
 in the declared tie counts; a missing attribute with no such task is counted apart
-(`missing_without_task`) and not priced. No `to_validate` status yet (M5-07).
+(`missing_without_task`) and not priced. Without confirmation the finding is `to_validate` (M3-16).
 
 ## R03 — BPM timer expires without compensation
 
@@ -333,3 +332,27 @@ for all of them: the `findings/2` schema, documented with a complete R04 example
 [report-schema.md](report-schema.md). A finding carries its `cost` block: the formula
 written in this catalogue, the `config.json` inputs it used, the terms that add up to the
 hours (each with its `basis`) and what could not be measured. The old per-rule example is replaced by the schema.
+
+## Rules added for Order-to-cash
+
+These run from the file exports. Each one is `in_total: false`, so the demo's labelled total stays 977.6 h gross and 925.9 h net. On the demo the planted counts are in `data/demo/expected.json`. A rule that needs a system the run did not read is `not_evaluable`, not a zero. R07 in particular does not treat a missing billing export as "no charge".
+
+| Id | Signal | What it counts | Demo |
+|---|---|---|---|
+| R06 | A non-terminal order with no later event for longer than `thresholds.stuck_after_hours` | hours = stuck × `manual_minutes` / 60; days without service listed apart | 50 orders |
+| R07 | Activation succeeded and the billing export has no recurring or one-off charge | days from the activation to the end of the period; no hours, no money | 40 orders |
+| R08 | A service charge starts before the first successful attempt | orders; no hours | 10 orders |
+| R09 | A credit on an order whose activation never succeeded | orders; the credit is counted, not priced | 15 orders |
+| R10 | An activation attempt names no service order | orders × `investigation_minutes` / 60, not added again (same orders as R05) | 300 orders |
+| R11 | The activation succeeded only after more than one attempt | extra attempts × `manual_minutes` / 60 | 430 orders |
+| R12 | The order is finished and a service order is still open past the stuck threshold, or the order is active and a service order failed | orders; no hours | 20 orders |
+| R13 | The order was cancelled and a service order or an activation was recorded afterwards | orders; no hours | none on the demo |
+| R14 | Two or more lines, and only some of them were switched on | orders; no hours | none on the demo |
+| R15 | Many attempts for one service order inside a short window | orders; no hours | none on the demo |
+| R16 | A human task is still open past its due time | orders; no hours | none on the demo |
+| R17 | An open human task has nobody assigned | orders; no hours | 2 orders |
+| R18 | The same task is created again in one process | orders; no hours | none on the demo |
+| R19 | Work handed back and forth between actors | orders; no hours | none on the demo |
+| R20 | The same fallout task opened again | orders; no hours | none on the demo |
+| R21 | A terminal was delivered, the service was charged, and there is no equipment charge | orders; no money | 10 orders |
+| C01–C05 | Offer with no spec, spec with no offer, overlapping versions, active offer with no version in the period, sellable version whose spec lacks what activation requires | catalog records; no hours, no money; their own section of the report | 1, 1, 1, 1 and 3 records |

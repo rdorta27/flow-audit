@@ -180,6 +180,10 @@ export function mapServiceOrder(record: RawRecord): ServiceOrder {
     rawState: String(record.value.state),
     createdAt: String(record.value.orderDate),
     productOrderItemRef: link.id,
+    itemRefs: lines.flatMap((line) => {
+      const id = (line.productOrderItem as Json | undefined)?.id;
+      return typeof id === "string" && id !== "" ? [id] : [];
+    }),
     provenance: record.provenance,
   };
 }

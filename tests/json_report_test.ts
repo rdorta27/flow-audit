@@ -71,7 +71,8 @@ Deno.test("writeReports writes findings.json and report.html", async () => {
   const { writeReports } = await import("../src/cli/main.ts");
   const report = (await auditStub()).report;
   const paths = await writeReports(dir, report);
-  assertEquals(paths.length, 2);
+  assertEquals(paths.length, 3);
+  assert((await Deno.readTextFile(`${dir}/manifest.json`)).includes('"schema": "manifest/1"'));
   assertEquals(await Deno.readTextFile(`${dir}/findings.json`), renderFindingsJson(report));
   assert((await Deno.readTextFile(`${dir}/report.html`)).startsWith("<!doctype html>"));
   await Deno.remove(dir, { recursive: true });

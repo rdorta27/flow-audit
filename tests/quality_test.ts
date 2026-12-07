@@ -20,7 +20,13 @@ const demoJson = (): any => JSON.parse(demoMapping);
 /** A copy of the demo exports in a temp dir; `edit` changes a file's text on the way. */
 async function copyDemo(edit: Record<string, (text: string) => string> = {}) {
   const dir = await Deno.makeTempDir();
-  for (const f of ["oms_orders.csv", "bpm_history.jsonl", "provisioning.jsonl", "catalog.json"]) {
+  for (const f of [
+    "oms_orders.csv",
+    "bpm_history.jsonl",
+    "provisioning.jsonl",
+    "catalog.json",
+    "billing.jsonl",
+  ]) {
     const text = await Deno.readTextFile(`${DEMO}${f}`);
     await Deno.writeTextFile(`${dir}/${f}`, edit[f] ? edit[f](text) : text);
   }
@@ -114,13 +120,21 @@ Deno.test("the demo passes the gate from files and from the stub", async () => {
   const files = await gated(DEMO, demoMapping);
   assertEquals(files.quality?.passed, true);
   assertEquals(files.quality?.notEvaluable, []);
-  assertEquals(files.findings.map((f) => [f.ruleVersion, f.affectedOrders, f.cost.hoursMonth]), [
-    ["R01@1", 400, 283.3333333333333],
-    ["R02@1", 4167, 347.25],
+  const labelled = (ids: string[]) =>
+    ids.map((id) => {
+      const f = files.findings.find((x) => x.id === id)!;
+      return [f.ruleVersion, f.affectedOrders, f.cost.hoursMonth];
+    });
+  assertEquals(labelled(["R01", "R02", "R03", "R04", "R05"]), [
+    ["R01@2", 400, 283.3333333333333],
+    ["R02@2", 4167, 347.25],
     ["R03@1", 50, 316.96865162037045],
     ["R04@2", 20, 30],
     ["R05@1", 300, 225],
   ]);
+  for (const f of files.findings) {
+    if (!["R01", "R02", "R03", "R04"].includes(f.id)) assertEquals(f.inTotal, false, f.id);
+  }
   const stub = await runAudit({}, {
     clock,
     sources: stubSources(),
@@ -128,11 +142,18 @@ Deno.test("the demo passes the gate from files and from the stub", async () => {
     gate: {},
   });
   assertEquals(stub.quality?.passed, true);
-  assertEquals(stub.findings.map((f) => [f.ruleVersion, f.affectedOrders, f.cost.hoursMonth]), [
-    ["R01@1", 400, 283.3333333333333],
+  const stubRow = (id: string) => {
+    const f = stub.findings.find((x) => x.id === id)!;
+    return [f.ruleVersion, f.affectedOrders, f.cost.hoursMonth];
+  };
+  assertEquals(["R01", "R04", "R05"].map(stubRow), [
+    ["R01@2", 400, 283.3333333333333],
     ["R04@2", 20, 30],
     ["R05@1", 300, 225],
   ]);
+  for (const f of stub.findings) {
+    if (f.id !== "R01" && f.id !== "R04") assertEquals(f.inTotal, false, f.id);
+  }
 });
 
 Deno.test("a copy with PROV cut at day 20 fails the gate; --force runs and says so", async () => {
@@ -172,13 +193,19 @@ Deno.test("a doubled file is de-duplicated by key and the count is reported", as
     const [oms, , prov] = result.quality!.systems;
     assertEquals([oms.rows, oms.duplicateKeys, oms.exactDuplicates], [5000, 5023, 5023]);
     assertEquals([prov.rows, prov.duplicateKeys, prov.exactDuplicates], [5390, 5390, 5390]);
-    assertEquals(result.findings.map((f) => [f.ruleVersion, f.affectedOrders]), [
-      ["R01@1", 400],
-      ["R02@1", 4167],
-      ["R03@1", 50],
-      ["R04@2", 20],
-      ["R05@1", 300],
-    ]);
+    assertEquals(
+      ["R01", "R02", "R03", "R04", "R05"].map((id) => {
+        const f = result.findings.find((x) => x.id === id)!;
+        return [f.ruleVersion, f.affectedOrders];
+      }),
+      [
+        ["R01@2", 400],
+        ["R02@2", 4167],
+        ["R03@1", 50],
+        ["R04@2", 20],
+        ["R05@1", 300],
+      ],
+    );
     assert(
       qualityLines(result.quality!).some((l) => l.includes("5,390 repeated records dropped")),
       qualityLines(result.quality!).join("\n"),

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * R01, activation fails and nobody retries (M3-03, M3-09), rule version `R01@1`.
+ * R01, activation fails and nobody retries (M3-03, M3-09, M3-17), rule version `R01@2`.
  *
  * A failed activation attempt with no later attempt on the same product order item within
  * `thresholds.retry_window_hours` is fallout: a person has to notice it and push it through.
@@ -31,7 +31,7 @@ import { severityFor } from "./severity.ts";
 
 export const R01_ID = "R01";
 export const R01_TITLE = "Activation fails and nobody retries";
-export const R01_VERSION = "R01@1";
+export const R01_VERSION = "R01@2";
 export const R01_FORMULA =
   "hours = affected × (manual_minutes + wait_days × daily_followup_minutes) / 60";
 
@@ -220,7 +220,7 @@ function recordRefs(hit: R01Hit): RecordRef[] {
   return refs;
 }
 
-/** Returns null when no order is affected. */
+/** Returns null when nothing was charged and nothing was excluded. A cohort of only exclusions is still a finding, with zero charged orders (M3-17). */
 export function detectR01(
   orders: readonly CorrelatedOrder[],
   config: ImpactConfig,
@@ -228,7 +228,9 @@ export function detectR01(
 ): Finding | null {
   const scan = scanR01(orders, config, context);
   const affected = scan.hits.length;
-  if (affected === 0) return null;
+  const excluded = scan.excludedPermanent + scan.excludedMaintenance + scan.uncertainTimeout +
+    scan.oldPending + scan.resolvedByCallback + scan.unmeasuredAttempts + scan.unlinkedFailed;
+  if (affected === 0 && excluded === 0) return null;
 
   const evidence: EvidenceRef[] = scan.hits.map((h) => ({
     orderRef: h.orderRef,

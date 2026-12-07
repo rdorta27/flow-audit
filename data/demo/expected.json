@@ -31,8 +31,51 @@
     "R05": {
       "affected_orders": 300,
       "share_of_orders": 0.06
+    },
+    "R06": {
+      "affected_orders": 50
+    },
+    "R07": {
+      "affected_orders": 40
+    },
+    "R08": {
+      "affected_orders": 10
+    },
+    "R09": {
+      "affected_orders": 15
+    },
+    "R10": {
+      "affected_orders": 300
+    },
+    "R11": {
+      "affected_orders": 430
+    },
+    "R12": {
+      "affected_orders": 20
+    },
+    "R17": {
+      "affected_orders": 2
+    },
+    "R21": {
+      "affected_orders": 10
+    },
+    "C01": {
+      "records": 1
+    },
+    "C02": {
+      "records": 1
+    },
+    "C03": {
+      "records": 1
+    },
+    "C04": {
+      "records": 1
+    },
+    "C05": {
+      "records": 3
     }
   },
+  "billing_charges": 9661,
   "cases": {
     "normal_timer_orders": 200,
     "long_running_orders": 30,

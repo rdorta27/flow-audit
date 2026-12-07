@@ -27,7 +27,7 @@ const jsonl = (rows: Row[]) => rows.map((r) => JSON.stringify(r)).join("\n") + "
 /** The demo with the process history split in two files; `perActivity` writes one row per activity. */
 async function split(perActivity: boolean): Promise<{ dir: string; mapping: string }> {
   const dir = await Deno.makeTempDir();
-  for (const f of ["oms_orders.csv", "provisioning.jsonl", "catalog.json"]) {
+  for (const f of ["oms_orders.csv", "provisioning.jsonl", "catalog.json", "billing.jsonl"]) {
     await Deno.copyFile(`data/demo/${f}`, `${dir}/${f}`);
   }
   const bpm = lines(await Deno.readTextFile("data/demo/bpm_history.jsonl"));

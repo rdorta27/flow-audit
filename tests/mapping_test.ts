@@ -36,11 +36,12 @@ async function audit(dir: string, mapping: string) {
 
 Deno.test("the demo mapping is valid and every block is declared", () => {
   const m = parseMapping(demoText, "data/demo/mapping.json");
-  assertEquals([m.oms.file, m.bpm?.file, m.prov.file, m.catalog?.file], [
+  assertEquals([m.oms.file, m.bpm?.file, m.prov.file, m.catalog?.file, m.billing?.file], [
     "oms_orders.csv",
     "bpm_history.jsonl",
     "provisioning.jsonl",
     "catalog.json",
+    "billing.jsonl",
   ]);
   assertEquals(m.simulated, true);
 });
@@ -53,7 +54,7 @@ Deno.test("renaming columns in a copy of the export and in the mapping gives the
     const renamed = header.replace("order_ref", "Pedido").replace("so_state", "EstadoOT")
       .replace("terminal_serial", "Serie");
     await Deno.writeTextFile(`${dir}/oms_orders.csv`, [renamed, ...rest].join("\n"));
-    for (const f of ["bpm_history.jsonl", "provisioning.jsonl", "catalog.json"]) {
+    for (const f of ["bpm_history.jsonl", "provisioning.jsonl", "catalog.json", "billing.jsonl"]) {
       await Deno.copyFile(`${DEMO}${f}`, `${dir}/${f}`);
     }
     const m = demoJson();

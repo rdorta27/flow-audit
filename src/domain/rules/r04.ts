@@ -71,9 +71,15 @@ export function groupsR04(entry: CorrelatedOrder): R04Group[] {
   );
   const byItem = new Map<string, typeof live>();
   for (const linked of live) {
-    const item = linked.item.productOrderItemRef;
-    if (item === undefined) continue; // cannot be evaluated; never guessed
-    byItem.set(item, [...(byItem.get(item) ?? []), linked]);
+    const listed = linked.item.itemRefs?.length
+      ? linked.item.itemRefs
+      : linked.item.productOrderItemRef
+      ? [linked.item.productOrderItemRef]
+      : [];
+    // No item reference: cannot be evaluated; never guessed. Every listed item is a group (M2-11).
+    for (const item of [...new Set(listed)]) {
+      byItem.set(item, [...(byItem.get(item) ?? []), linked]);
+    }
   }
   const groups: R04Group[] = [];
   for (const [item, unsorted] of byItem) {

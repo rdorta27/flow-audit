@@ -19,7 +19,8 @@ const html = renderHtml(report);
 Deno.test("the HTML has no external resource reference and no script", () => {
   assert(!/(src|href)\s*=\s*["']https?:/i.test(html), "external resource");
   assert(!/url\(\s*["']?https?:/i.test(html), "external css url");
-  assert(!/<script|@import|<link/i.test(html), "script, import or link");
+  assert(!/<script\s[^>]*\bsrc\s*=|@import|<link/i.test(html), "external script, import or link");
+  assertEquals((html.match(/<script/gi) ?? []).length, 1, "one inline script");
 });
 
 Deno.test("every finding's hours appear next to its formula", () => {
@@ -195,7 +196,10 @@ Deno.test("the example order drawn in the report is ORD-1005", () => {
   const section = html.slice(start, html.indexOf("</section>", start));
   const summary = section.match(/<summary>Order <code>([^<]+)<\/code>/);
   assertEquals(summary?.[1], "ORD-1005");
-  assert(section.includes('details class="card" open'), "the example is the open drawing");
+  assert(
+    section.includes('details class="card" id="j/ORD-1005" open'),
+    "the example is the open drawing",
+  );
 });
 
 Deno.test("the story of ORD-1005 is drawn: four stations, six stops, the gap in red", () => {
@@ -285,8 +289,9 @@ Deno.test("the first screen says what was audited, what went wrong and where to 
     html.indexOf('id="first"'),
     html.indexOf("</section>", html.indexOf('id="first"')),
   );
-  const top = [...report.findings].filter((f) => f.status === "detected")
-    .sort((a, b) => b.affectedOrders - a.affectedOrders)[0];
+  const top = [...report.findings].filter((f) =>
+    f.status === "detected" && (f.inTotal || f.id === "R05")
+  ).sort((a, b) => b.affectedOrders - a.affectedOrders)[0];
   assert(first.includes("What was audited."), "what was audited");
   assert(first.includes("a customer's request to get an internet service"), "defines the order");
   assert(first.includes("What went wrong."), "what went wrong");

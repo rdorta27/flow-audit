@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * R02, a missing catalog attribute forces a manual task (M3-04), rule version `R02@1`.
+ * R02, a missing catalog attribute forces a manual task (M3-04, M3-16), rule version `R02@2`.
  *
  * The contract is a declared list in the config, `rules.r02.activation_requirements`: an
  * attribute that `required_by` needs in the spec, and `via_task`, the manual task a person does
@@ -31,7 +31,7 @@ import { severityFor } from "./severity.ts";
 
 export const R02_ID = "R02";
 export const R02_TITLE = "Missing catalog attribute forces a manual task";
-export const R02_VERSION = "R02@1";
+export const R02_VERSION = "R02@2";
 export const R02_FORMULA = "hours = affected × manual_minutes / 60";
 
 export interface R02Hit {
@@ -83,10 +83,27 @@ export function scanR02(
       scan.unknownSpec++;
       continue;
     }
-    const missing = requirements.filter((r) =>
-      !found.spec.attributes.some((a) => a.name === r.attribute)
+    const items = entry.order.items ?? [];
+    let spec = found.spec;
+    let missing = requirements.filter((r) =>
+      !spec.attributes.some((a) => a.name === r.attribute)
     );
-    if (missing.length === 0) continue;
+    // A multi-line order is judged per item (M2-11). One line, or none, stays the order's spec.
+    if (items.length > 1) {
+      const lacking = items.flatMap((item) => {
+        const itemSpec = item.specId
+          ? catalog.specs.find((s) => s.specId === item.specId)
+          : found.spec;
+        if (!itemSpec) return [];
+        const gap = requirements.filter((r) =>
+          !itemSpec.attributes.some((a) => a.name === r.attribute)
+        );
+        return gap.length > 0 ? [{ spec: itemSpec, gap }] : [];
+      });
+      if (lacking.length === 0) continue;
+      spec = lacking[0].spec;
+      missing = [...new Map(lacking.flatMap((l) => l.gap).map((r) => [r.attribute, r])).values()];
+    } else if (missing.length === 0) continue;
     const withTask = entry.processes.filter((p) =>
       missing.some((r) =>
         (p.item.tasks ?? []).some((t) => t.name === r.viaTask && t.actor === "human")
@@ -99,7 +116,7 @@ export function scanR02(
     scan.hits.push({
       orderRef: entry.order.orderRef,
       entry,
-      spec: found.spec,
+      spec,
       how: found.how,
       missing,
       processIds: withTask.map((p) => p.item.processId),
@@ -133,10 +150,16 @@ export function detectR02(
   });
   evidence.sort((a, b) => a.orderRef.localeCompare(b.orderRef));
 
-  const hours = affected * config.rates.manualMinutes / 60;
+  // Absent or true: the client confirmed the task exists because the attribute is missing.
+  // False: the hours use the low rate and stay out of the confirmed total (M3-16).
+  const unconfirmed = scan.hits.some((h) => h.missing.some((r) => r.confirmed === false));
+  const minutes = unconfirmed
+    ? config.parameters?.["rates.manual_minutes"]?.low ?? config.rates.manualMinutes
+    : config.rates.manualMinutes;
+  const hours = affected * minutes / 60;
   const inputs: Cost["inputs"] = [{
     key: "rates.manual_minutes",
-    value: config.rates.manualMinutes,
+    value: minutes,
     source: null,
     owner: null,
     date: null,
@@ -158,7 +181,7 @@ export function detectR02(
       "a person fills it in by hand on every order.",
     where: "CAT",
     severity: severityFor(share, hours),
-    status: "detected",
+    status: unconfirmed ? "to_validate" : "detected",
     affectedOrders: affected,
     shareOfOrders: share,
     evidenceLevel: "strong",
@@ -169,7 +192,7 @@ export function detectR02(
       level: inferred === 0 ? "confirmed" : "possible",
       inferredLinkShare: inferred / affected,
     },
-    inTotal: true,
+    inTotal: !unconfirmed,
     breakdown: {
       specInferred: inferred,
       unknownSpec: scan.unknownSpec,

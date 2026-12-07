@@ -137,7 +137,22 @@ export function serializeDataset(dataset: DemoDataset): Record<string, string> {
     "oms_orders.csv": serializeOms(dataset),
     "bpm_history.jsonl": serializeBpm(dataset),
     "provisioning.jsonl": serializeProvisioning(dataset),
+    "billing.jsonl": serializeBilling(dataset),
   };
+}
+
+export function serializeBilling(dataset: Pick<DemoDataset, "charges">): string {
+  const lines = dataset.charges.map((charge) =>
+    JSON.stringify({
+      charge_ref: charge.chargeRef,
+      order_ref: charge.orderRef ?? null,
+      so_ref: charge.soRef ?? null,
+      billed_at: charge.billedAt,
+      kind: charge.kind,
+      ...(charge.attemptRef ? { attempt_ref: charge.attemptRef } : {}),
+    })
+  );
+  return `${lines.join("\n")}\n`;
 }
 
 export function serializeJson(value: ImpactConfig | unknown): string {

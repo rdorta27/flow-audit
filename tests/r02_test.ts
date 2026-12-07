@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** R02@1: a declared activation requirement missing from the spec, with its manual task. */
+/** R02@2: a declared activation requirement missing from the spec, with its manual task. */
 
 import { runAudit } from "../src/app/run_audit.ts";
 import { createFileSources } from "../src/adapters/ingest/file_sources.ts";
@@ -61,7 +61,7 @@ function run(
 Deno.test("R02 fires when the attribute is absent and the human task ran: 5 min each", () => {
   const { orders, context, cfg } = run(["terminal_model"], human);
   const f = detectR02(orders, cfg, context)!;
-  assertEquals([f.id, f.ruleVersion, f.affectedOrders], ["R02", "R02@1", 1]);
+  assertEquals([f.id, f.ruleVersion, f.affectedOrders], ["R02", "R02@2", 1]);
   assert(Math.abs(f.cost.hoursMonth - 5 / 60) < 1e-9);
   assertEquals(f.confidence.level, "confirmed");
 });

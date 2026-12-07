@@ -1,13 +1,14 @@
 # AGENTS
 
-- This repo is at **0.5.1**, after Client-ready (0.5.0), on the way to **0.6.0** Order-to-cash (versions mark
-  milestones, not semver). It has the synthetic dataset, the simulated TMF stub, TMF readers
-  and file readers (`src/adapters/ingest/`), correlation, segments, a quality gate
-  (`src/domain/quality.ts`) and rules R01 to R05. `deno task audit --dataset data/demo --out out`
-  runs R01 to R05 and writes `findings.json` (`findings/2`) and `report.html`, including the
-  assumptions table, the story of one order and the net total. On the stub, R02 and R03 are not
+- This repo is at **0.5.5**, the Order-to-cash candidate, after Client-ready (0.5.0), on the way to **0.6.0**
+  (versions mark milestones, not semver). It has the synthetic dataset, the simulated TMF stub, TMF readers
+  and file readers (`src/adapters/ingest/`), including a billing export, correlation, segments, a quality gate
+  (`src/domain/quality.ts`) and rules R01 to R21 plus catalog checks C01 to C05. `deno task audit --dataset data/demo --out out`
+  writes `findings.json` (`findings/2`), `report.html`, `findings.csv`, `quality.json` and `manifest.json`, including the
+  assumptions table, the story of one order, an order lookup and the net total. New findings stay out of the
+  977.6 h gross / 925.9 h net. On the stub, rules that need the catalog, process history or billing are not
   evaluated. Data files use snake_case keys (TS stays camelCase). What is left is
-  `../specs/backlog.md` (the user's review, S-20, and known holes that do not block the name). Closed
+  `../specs/backlog.md` (S-21, S-23, and the 0.6.x cards). Closed
   cards are in `../specs/done/`; if they disagree with the backlog, `done/` wins.
 - This version is English only: code, docs, CLI and report. Spanish and Portuguese output
   come later (backlog L-01).

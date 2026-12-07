@@ -25,7 +25,13 @@ export async function makeEngagement(): Promise<string> {
   await Deno.mkdir(`${dir}/raw`);
   await Deno.mkdir(`${dir}/mapping`);
   await Deno.mkdir(`${dir}/config`);
-  for (const f of ["oms_orders.csv", "bpm_history.jsonl", "provisioning.jsonl", "catalog.json"]) {
+  for (const f of [
+    "oms_orders.csv",
+    "bpm_history.jsonl",
+    "provisioning.jsonl",
+    "catalog.json",
+    "billing.jsonl",
+  ]) {
     await Deno.copyFile(`data/demo/${f}`, `${dir}/raw/${f}`);
   }
   await Deno.copyFile("data/demo/mapping.json", `${dir}/mapping/mapping.json`);
@@ -39,7 +45,13 @@ Deno.test("an engagement gives raw/, mapping/, config/ and out/ as defaults", as
     const r = await run(["--engagement", dir, "--quiet"]);
     assertEquals(r.code, 0, r.text);
     const names = [...Deno.readDirSync(`${dir}/out`)].map((e) => e.name).sort();
-    assertEquals(names, ["findings.csv", "findings.json", "quality.json", "report.html"]);
+    assertEquals(names, [
+      "findings.csv",
+      "findings.json",
+      "manifest.json",
+      "quality.json",
+      "report.html",
+    ]);
     // FLOW_AUDIT_HOME does the same; --check writes only quality.json.
     await Deno.remove(`${dir}/out`, { recursive: true });
     const c = await run(["--check", "--quiet"], { FLOW_AUDIT_HOME: dir });
@@ -62,7 +74,7 @@ Deno.test("the engine refuses an output directory inside raw/", async () => {
     // Without an engagement too: the inputs are never written to.
     const plain = await run(["--dataset", `${dir}/raw`, "--out", `${dir}/raw`, "--quiet"]);
     assertEquals(plain.code, 2, plain.text);
-    assertEquals([...Deno.readDirSync(`${dir}/raw`)].length, 5);
+    assertEquals([...Deno.readDirSync(`${dir}/raw`)].length, 6);
   } finally {
     await Deno.remove(dir, { recursive: true });
   }

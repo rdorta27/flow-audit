@@ -34,6 +34,7 @@ Deno.test("counts match the golden numbers", () => {
   assertEquals(byState("failed"), EXPECTED.attempts_by_state.failed);
   assertEquals(byState("pending"), EXPECTED.attempts_by_state.pending);
   assertEquals(byState("succeeded"), EXPECTED.attempts_by_state.succeeded);
+  assertEquals(dataset.charges.length, EXPECTED.billing_charges);
 });
 
 Deno.test("every service order belongs to exactly one order", () => {
@@ -135,8 +136,9 @@ Deno.test("every order is terminal or deliberately open", () => {
   }
 });
 
-Deno.test("offer versions do not overlap", () => {
+Deno.test("offer versions do not overlap, except the planted overlap offer", () => {
   for (const offer of dataset.catalog.offers) {
+    if (offer.offerId === "OFFER-OVERLAP") continue;
     const versions = [...offer.versions].sort((a, b) => a.validFrom.localeCompare(b.validFrom));
     for (let index = 1; index < versions.length; index++) {
       const previous = versions[index - 1];
@@ -147,6 +149,11 @@ Deno.test("offer versions do not overlap", () => {
       );
     }
   }
+  const planted = dataset.catalog.offers.find((offer) => offer.offerId === "OFFER-OVERLAP")!;
+  const [first, second] = [...planted.versions].sort((a, b) =>
+    a.validFrom.localeCompare(b.validFrom)
+  );
+  assert(first.validTo !== null && first.validTo > second.validFrom, "planted overlap");
 });
 
 Deno.test("the first versions miss the capacity attribute; v2 adds it from mid-month", () => {
@@ -154,7 +161,7 @@ Deno.test("the first versions miss the capacity attribute; v2 adds it from mid-m
   const has = (specId: string) =>
     specOf(specId).attributes.some((attribute) => attribute.name === "capacity_profile");
 
-  for (const offer of dataset.catalog.offers) {
+  for (const offer of dataset.catalog.offers.filter((o) => o.offerId.startsWith("OFFER-SKYHOME-"))) {
     const [first, ...later] = offer.versions;
     assert(
       !has(first.specId),

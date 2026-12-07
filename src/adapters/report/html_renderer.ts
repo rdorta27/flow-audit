@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * The HTML report (M4-03, M4-07): one self-contained page, inline CSS, no script, no network.
+ * The HTML report (M4-03, M4-07, M4-08): one self-contained page, inline CSS, no network.
+ * One inline script filters the order lookup. It loads nothing.
  * Every figure is read from `AuditReport`; a section with no data says why. Orders lead (D-23); hours only,
  * never money. Counts are "measured", hours are an "estimate" from assumed rates, and the two are never mixed
  * in one figure. Nothing here is specific to one rule: names and advice come from the finding.
@@ -33,6 +34,7 @@ const SYSTEM_CLASS: Record<SystemId, string> = {
   OMS: "oms",
   BPM: "bpm",
   PROV: "prov",
+  BILL: "bill",
 };
 
 /** The report being rendered, so a term can look up its meaning. Set once per render. */
@@ -48,7 +50,7 @@ function term(key: string, shown?: string): string {
 
 /** Escapes a sentence and puts a chip with the plain name where a system code appears. */
 const withChips = (text: string) =>
-  esc(text).replace(/\b(CAT|OMS|BPM|PROV)\b/g, (code) => chip(code));
+  esc(text).replace(/\b(CAT|OMS|BPM|PROV|BILL)\b/g, (code) => chip(code));
 
 /** The anchor of a row of the assumptions table. */
 const rowId = (key: string) => `a-${key.replace(/\./g, "-")}`;
@@ -130,6 +132,11 @@ function findingSection(f: Finding): string {
 <p class="chips">${touched(f.where).map(chip).join("")} <span class="sev sev-${esc(f.severity)}">${
     term(f.severity)
   }</span>${f.inTotal ? "" : ` <span class="note">not in the total</span>`}</p></header>
+${
+    f.status === "to_validate"
+      ? `<p class="note">To validate: confirm that this manual task exists because the attribute is missing. Until that is confirmed, the hours use the low rate and stay out of the total.</p>`
+      : ""
+  }
 <dl class="steps">
 <dt>What happens</dt><dd>${esc(f.plainSummary)}</dd>
 <dt>In how many orders</dt><dd><span class="tag">${term("measured")}</span> <span class="big">${
@@ -237,9 +244,9 @@ function journeys(report: AuditReport): string {
       const f = report.findings.find((x) => x.id === id);
       return f ? ruleName(f) : esc(id);
     }).join(", ") || "none";
-    return `<details class="card"${n === 0 ? " open" : ""}><summary>Order <code>${
-      esc(j.orderRef)
-    }</code> · findings: ${flagged}</summary>
+    return `<details class="card" id="j/${esc(j.orderRef)}"${
+      n === 0 ? " open" : ""
+    }><summary>Order <code>${esc(j.orderRef)}</code> · findings: ${flagged}</summary>
 <div class="figure">${storySvg(j.story, j.orderRef, n)}</div>
 <p class="note">Colours are fixed per system. A red dashed line or circle is a step the source cannot show, or where a finding starts.</p>${story}<details><summary>Time segments</summary>${body}</details>${
       j.correlation.gaps.length
@@ -348,9 +355,14 @@ function blindSpots(report: AuditReport): string[] {
   return out;
 }
 
-/** Orders with at least one finding, each counted once, from the overlap data. */
+/**
+ * Orders with a finding that is in the confirmed total, plus the traceability finding.
+ * Other counts stay on their own sections so they do not inflate the headline.
+ */
 function distinctAffected(report: AuditReport): number {
-  const detected = report.findings.filter((f) => f.status === "detected");
+  const detected = report.findings.filter((f) =>
+    f.status === "detected" && (f.inTotal || f.id === "R05")
+  );
   const ids = new Set(detected.map((f) => f.id));
   const sum = detected.reduce((a, f) => a + f.affectedOrders, 0);
   const repeats = Object.values(report.overlap.byOrder).reduce(
@@ -443,6 +455,11 @@ function caveats(f: Finding): string[] {
   }
   if (f.status === "suspected") {
     out.push("suspected: the evidence is a snapshot, so the days and hours are not certain");
+  }
+  if (f.status === "to_validate") {
+    out.push(
+      "to validate: confirm the manual task exists because the attribute is missing; hours use the low rate and stay out of the total",
+    );
   }
   if (f.evidenceLevel === "weak" && f.status !== "suspected") out.push("weak evidence");
   if (f.cost.unmeasured.length) {
@@ -620,6 +637,11 @@ ${
   }</strong> a month (${
     rangeText(t.hours, t.hoursLow, t.hoursHigh)
   }). Orders lead; hours follow from them.</p>
+${
+    report.sampling
+      ? `<p>${esc(report.sampling.note)}</p>`
+      : ""
+  }
 <h3>Which rate moves the total most</h3>
 ${sens}
 </section>`;
@@ -627,8 +649,9 @@ ${sens}
 
 function firstScreen(report: AuditReport): string {
   const orders = report.scope.orders;
-  const top = [...report.findings].filter((f) => f.status === "detected")
-    .sort((a, b) => b.affectedOrders - a.affectedOrders).slice(0, 3);
+  const top = [...report.findings].filter((f) =>
+    f.status === "detected" && (f.inTotal || f.id === "R05")
+  ).sort((a, b) => b.affectedOrders - a.affectedOrders).slice(0, 3);
   const sys = report.systems.filter((s) => s.read).map((s) => plain(s.system));
   const headline = top.length === 0
     ? "No problem pattern was detected in these orders"
@@ -690,6 +713,57 @@ ${
       ? `<p class="blind"><strong>What it could not see.</strong> ${blind.map(esc).join(" ")}</p>`
       : ""
   }
+</section>`;
+}
+
+/** Searchable list of every order a finding names (M4-08). The script only filters rows. */
+function orderLookup(report: AuditReport): string {
+  const views = report.orderViews ?? [];
+  if (views.length === 0) {
+    return `<section id="orders" aria-labelledby="orders-h"><h2 id="orders-h">Look up an order</h2>
+<p class="note">No finding names an order in this run.</p></section>`;
+  }
+  const rows = views.map((view) => {
+    const findings = view.titles.map((title, index) =>
+      `${esc(title)} (${esc(view.findings[index] ?? "")})`
+    ).join(", ");
+    const records = view.records.map((record) =>
+      `${chip(record.system)} <code>${esc(record.externalId)}</code>`
+    ).join(", ");
+    return `<tr data-ref="${esc(view.orderRef)}"><td><a href="#j/${esc(view.orderRef)}"><code>${
+      esc(view.orderRef)
+    }</code></a></td><td>${esc(view.state)}</td><td>${findings}</td><td>${records}</td></tr>`;
+  }).join("");
+  return `<section id="orders" aria-labelledby="orders-h"><h2 id="orders-h">Look up an order</h2>
+<p>Type an order reference. The list names every order a finding covers, with the finding titles and a few record ids. The drawing further down follows one example; this list is the rest.</p>
+<input id="lookup" type="search" aria-label="Order reference">
+<p id="lookup-count" class="note"></p>
+<details><summary>${num(views.length)} orders</summary>
+<table><thead><tr><th>Order</th><th>State</th><th>Findings</th><th>Records</th></tr></thead><tbody id="lookup-rows">${rows}</tbody></table>
+</details>
+<script>
+(function () {
+  var box = document.getElementById("lookup");
+  var body = document.getElementById("lookup-rows");
+  var note = document.getElementById("lookup-count");
+  if (!box || !body || !note) return;
+  var rows = body.children;
+  function apply() {
+    var q = box.value.trim().toLowerCase();
+    var shown = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var ref = (row.getAttribute("data-ref") || "").toLowerCase();
+      var hit = q === "" || ref.indexOf(q) !== -1;
+      row.hidden = !hit;
+      if (hit) shown = shown + 1;
+    }
+    note.textContent = shown + " shown";
+  }
+  box.addEventListener("input", apply);
+  apply();
+})();
+</script>
 </section>`;
 }
 
@@ -853,8 +927,16 @@ ${firstScreen(report)}
 ${cover(report)}
 ${qualitySection(quality)}
 ${howToRead()}
+${orderLookup(report)}
 <section aria-labelledby="find"><h2 id="find">Findings</h2>${
-    report.findings.map(findingSection).join("\n") || `<p class="note">No findings.</p>`
+    report.findings.filter((f) => !f.id.startsWith("C")).map(findingSection).join("\n") ||
+    `<p class="note">No findings.</p>`
+  }</section>
+<section aria-labelledby="hygiene"><h2 id="hygiene">Catalog hygiene</h2>
+<p>Counts of offers and specs. No hours and no money.</p>
+${
+    report.findings.filter((f) => f.id.startsWith("C")).map(findingSection).join("\n") ||
+    `<p class="note">No catalog finding.</p>`
   }</section>
 ${waitingStages(report)}
 <section aria-labelledby="tl"><h2 id="tl">One order, drawn</h2>${

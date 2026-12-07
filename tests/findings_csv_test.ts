@@ -59,8 +59,15 @@ Deno.test("--out writes findings.csv: order rows add up to each finding's hours"
       } else {
         assert(sum < Number(head[col("estimated_hours")]), `${f.id}: truncated`);
       }
-      assert(head[col("rates")].includes("rates."), head[col("rates")]);
-      assert(head[col("basis")] !== "");
+      const rates = head[col("rates")];
+      const keys = (f.cost?.inputs ?? []).map((i: { key: string }) => i.key);
+      const rateKeys = keys.filter((k: string) => k.startsWith("rates."));
+      if (rateKeys.length > 0) {
+        for (const k of rateKeys) assert(rates.includes(k), `${f.id} omits ${k}: ${rates}`);
+      } else {
+        assert(!rates.includes("rates."), `${f.id} names a rate it does not use: ${rates}`);
+      }
+      assert(head[col("basis")] !== "", f.id);
     }
   } finally {
     console.log = log;

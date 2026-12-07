@@ -26,7 +26,7 @@ export interface IdRule {
 /** Client value (any case) to the canonical value. */
 export type StateTable = Record<string, string>;
 
-export type BlockName = "oms" | "bpm" | "prov";
+export type BlockName = "oms" | "bpm" | "prov" | "billing";
 
 /**
  * Another file of the same system, joined to the main file by a declared key (M5-24).
@@ -100,6 +100,8 @@ export interface Mapping {
   oms: BlockMapping;
   bpm?: BlockMapping;
   prov: BlockMapping;
+  /** Billing export (M1-06). Absent when the client did not provide one. */
+  billing?: BlockMapping;
 }
 
 /** The canonical fields of each block: `true` when the engine cannot run without it. */
@@ -146,6 +148,14 @@ export const FIELDS: Record<BlockName, Record<string, boolean>> = {
     started_at: true,
     ended_at: false,
   },
+  billing: {
+    charge_ref: true,
+    order_ref: false,
+    so_ref: false,
+    billed_at: true,
+    kind: true,
+    attempt_ref: false,
+  },
 };
 
 /**
@@ -164,6 +174,7 @@ export const OMITTABLE: Record<BlockName, string[]> = {
   ],
   bpm: [],
   prov: [],
+  billing: ["attempt_ref"],
 };
 
 export const ACTIVITY_FIELDS: Record<string, boolean> = {
@@ -220,12 +231,14 @@ export const ID_FIELDS: Record<BlockName, string[]> = {
   ],
   bpm: ["process_id", "so_ref", "business_key"],
   prov: ["attempt_id", "so_ref", "serial"],
+  billing: ["charge_ref", "order_ref", "so_ref", "attempt_ref"],
 };
 
 const TABLES: Record<BlockName, string[]> = {
   oms: ["order", "service_order", "work_order_kind", "work_order"],
   bpm: ["process"],
   prov: ["attempt"],
+  billing: [],
 };
 
 /** The canonical values a state table may translate to; other tables are free text. */
@@ -326,7 +339,16 @@ export function parseMapping(text: string, where: string): Mapping {
     return out;
   };
 
-  const top = object(raw, [], ["simulated", "period", "quality", "catalog", "oms", "bpm", "prov"]);
+  const top = object(raw, [], [
+    "simulated",
+    "period",
+    "quality",
+    "catalog",
+    "oms",
+    "bpm",
+    "prov",
+    "billing",
+  ]);
   if (top.oms === undefined) fail([], 'the block "oms" is required');
   if (top.prov === undefined) fail([], 'the block "prov" is required');
 
@@ -508,6 +530,7 @@ export function parseMapping(text: string, where: string): Mapping {
     oms: block("oms", top.oms),
     prov: block("prov", top.prov),
   };
+  if (top.billing !== undefined) mapping.billing = block("billing", top.billing);
   if (top.period !== undefined) {
     const p = object(top.period, ["period"], ["start", "end"]);
     const bound = (key: "start" | "end") => {

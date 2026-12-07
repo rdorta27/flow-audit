@@ -16,11 +16,12 @@ const STATUSES = [
   "not_detected",
   "insufficient_evidence",
   "not_evaluable",
+  "to_validate",
 ];
 const EVIDENCE_LEVELS = ["strong", "weak", "history"];
 const COST_KINDS = ["recurring", "one_off", "accumulated_to_period_end"];
 const BASES = ["measured", "rate_assumption", "not_observed"];
-const SYSTEMS = ["CAT", "OMS", "BPM", "PROV"];
+const SYSTEMS = ["CAT", "OMS", "BPM", "PROV", "BILL"];
 
 const isObj = (v: unknown): v is Obj => v !== null && typeof v === "object" && !Array.isArray(v);
 const isStr = (v: unknown): v is string => typeof v === "string";

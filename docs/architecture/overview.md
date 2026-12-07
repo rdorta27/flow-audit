@@ -1,8 +1,8 @@
 # Architecture
 
-> **Under construction — 0.5.1, after Client-ready, on the way to 0.6.0.** File readers, the TMF readers,
-> the join, the quality gate and rules R01 to R05 run end to end. `deno task audit --dataset data/demo`
-> writes `findings.json` (`findings/2`) and `report.html`. On the stub, R02 and R03 are not evaluated.
+> **Under construction — 0.5.5, candidate for Order-to-cash (0.6.0).** File readers, including billing, the TMF readers,
+> the join, the quality gate and rules R01 to R21 plus the catalog checks run end to end. `deno task audit --dataset data/demo`
+> writes `findings.json` (`findings/2`), `report.html` and `manifest.json`. On the stub, rules that need the catalog, process history or billing are not evaluated.
 > Complements [product](../product.md).
 
 ## Shape

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * The client-ready check (M5-06). One command, `deno task audit --dataset data/demo --out <dir>`,
- * reads the four exports through the mapping. This test runs that command and compares the
+ * reads the five exports through the mapping. This test runs that command and compares the
  * result with `data/demo/expected.json` and the labelled hour estimate in `docs/product.md`.
  * Order counts and the hours that are a rate times a count come from those files. R01 and R03
  * also measure days in the records; those days are not in `expected.json`, so the gross and
@@ -61,13 +61,12 @@ const glossaryReport = {
 
 Deno.test("the documented command finds the five cohorts in expected.json, orders first", () => {
   assertEquals(code, 0);
-  assertEquals(findings.findings.map((f: { id: string }) => f.id), [
-    "R01",
-    "R02",
-    "R03",
-    "R04",
-    "R05",
-  ]);
+  for (const id of ["R01", "R02", "R03", "R04", "R05"]) {
+    assert(findings.findings.some((f: { id: string }) => f.id === id), id);
+  }
+  for (const f of findings.findings) {
+    if (!["R01", "R02", "R03", "R04"].includes(f.id)) assertEquals(f.in_total, false, f.id);
+  }
   const want = expected.findings;
   assertEquals(byId("R01").affected_orders, want.R01.affected_orders);
   assertEquals(byId("R02").affected_orders, want.R02.affected_orders);
@@ -149,7 +148,8 @@ Deno.test("the labelled estimate is 977.6 h gross and 925.9 h net, R05 apart", (
 Deno.test("the file report passes the explanation checks", () => {
   assert(!/(src|href)\s*=\s*["']https?:/i.test(html), "external resource");
   assert(!/url\(\s*["']?https?:/i.test(html), "external css url");
-  assert(!/<script|@import|<link/i.test(html), "script, import or link");
+  assert(!/<script\s[^>]*\bsrc\s*=|@import|<link/i.test(html), "external script, import or link");
+  assertEquals((html.match(/<script/gi) ?? []).length, 1, "one inline script");
   assert(!/USD|\$|€/.test(html.replace(/<style>[\s\S]*?<\/style>/, "")), "money");
   assert(html.includes("How to read this report"));
   assert(html.includes('id="glossary"'));

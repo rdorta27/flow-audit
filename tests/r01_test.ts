@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** R01@1 and the error classes of M3-09: positive, negative, boundary and the demo's numbers. */
+/** R01@2 and the error classes of M3-09: positive, negative, boundary and the demo's numbers. */
 
 import { runAudit } from "../src/app/run_audit.ts";
 import { createFileSources } from "../src/adapters/ingest/file_sources.ts";
@@ -34,7 +34,7 @@ Deno.test("R01 fires on a failure whose retry comes after 72 h: (5 + 3 × 15) / 
   assert(Math.abs(f.cost.hoursMonth - 50 / 60) < 1e-9);
   assertEquals(f.cost.formula.includes("wait_days"), true);
   assertEquals(f.id, "R01");
-  assertEquals(f.ruleVersion, "R01@1");
+  assertEquals(f.ruleVersion, "R01@2");
   assertEquals(f.cost.inputs.map((i) => i.key), [
     "rates.manual_minutes",
     "rates.daily_followup_minutes",
@@ -110,7 +110,10 @@ Deno.test("R01 reads a retry on a new service order of the same item as a retry 
 
 Deno.test("R01 leaves out permanent errors and failures inside a maintenance window", () => {
   const permanent = one([attempt("A1", "S1", 0, { errorCode: "ACCOUNT_BLOCKED" })]);
-  assertEquals(detectR01(permanent.orders, config), null);
+  const onlyExcluded = detectR01(permanent.orders, config)!;
+  assertEquals(onlyExcluded.affectedOrders, 0);
+  assertEquals(onlyExcluded.breakdown?.excludedPermanent, 1);
+  assertEquals(onlyExcluded.cost.hoursMonth, 0);
   assertEquals(scanR01(permanent.orders, config).excludedPermanent, 1);
 
   // 2026-09-14 02:00-06:00 is the window of the demo config.

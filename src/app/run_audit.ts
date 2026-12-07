@@ -39,7 +39,16 @@ import {
   RULE_SYSTEMS,
   type SystemFacts,
 } from "../domain/quality.ts";
-import type { Order, ProcessInstance, ProvisioningAttempt, ServiceOrder } from "../domain/model.ts";
+import type {
+  BillingCharge,
+  Order,
+  ProcessInstance,
+  ProvisioningAttempt,
+  ServiceOrder,
+} from "../domain/model.ts";
+import { bundleWarning } from "../domain/bundles.ts";
+import { orderViewsOf } from "../domain/order_views.ts";
+import { samplingNote } from "../domain/sampling.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { EvidenceSource, RawRecord } from "../ports/evidence_source.ts";
 
@@ -90,6 +99,7 @@ export interface RecordMappers {
   serviceOrder(record: RawRecord): ServiceOrder;
   attempt(record: RawRecord): ProvisioningAttempt;
   process?(record: RawRecord): ProcessInstance;
+  charge?(record: RawRecord): BillingCharge;
 }
 
 /**
@@ -104,6 +114,8 @@ export interface AuditSources {
   workOrders?: EvidenceSource;
   processes?: EvidenceSource;
   catalog?: EvidenceSource;
+  /** Billing export (M1-06). Absent for the TMF stub. */
+  billing?: EvidenceSource;
   mappers?: RecordMappers;
   /** The audited period and the gate's thresholds, from the mapping (M5-08, M5-10). */
   period?: { start: string; end: string };
@@ -151,6 +163,8 @@ export interface AuditResult {
     workOrders: RawRecord[];
     processes: RawRecord[];
     catalog: RawRecord[];
+    /** Empty when billing was not read. */
+    charges: RawRecord[];
   };
 }
 
@@ -259,8 +273,14 @@ const SYSTEM_INFO: Record<
     cannotObserve: ["when each attempt changed state: the source is a snapshot, not a history"],
     cannotObserveHistory: [],
   },
+  BILL: {
+    name: "Billing",
+    role: "records when a charge started, and credits; it does not hold amounts",
+    cannotObserve: ["not read in this run: no billing export was provided"],
+    cannotObserveHistory: ["the amount of a charge: this audit does not read money"],
+  },
 };
-const SYSTEM_ORDER: SystemId[] = ["CAT", "OMS", "BPM", "PROV"];
+const SYSTEM_ORDER: SystemId[] = ["CAT", "OMS", "BPM", "PROV", "BILL"];
 
 interface Prepared {
   sources: AuditSources;
@@ -271,6 +291,7 @@ interface Prepared {
   rawWorkOrders: RawRecord[];
   rawProcesses: RawRecord[];
   rawCatalog: RawRecord[];
+  rawCharges: RawRecord[];
   correlation: CorrelationResult;
   quality?: QualityReport;
   period: ReportPeriod;
@@ -308,8 +329,10 @@ async function gateFacts(
   p: Pick<Prepared, "sources" | "correlation" | "rawOrders" | "rawServices" | "rawAttempts"> & {
     rawProcesses: RawRecord[];
     rawCatalog: RawRecord[];
+    rawCharges: RawRecord[];
     mapped: { orders: Order[]; serviceOrders: ServiceOrder[]; processes: ProcessInstance[] };
     attempts: ProvisioningAttempt[];
+    charges: BillingCharge[];
   },
 ): Promise<SystemFacts[]> {
   const { sources, correlation: c, mapped } = p;
@@ -374,6 +397,18 @@ async function gateFacts(
   ));
   const prov = list.find((f) => f.system === "PROV")!;
   prov.activationChecks = activationChecks(c);
+  if (sources.billing) {
+    const placed = c.orders.reduce((sum, entry) => sum + entry.charges.length, 0);
+    list.push(facts(
+      "BILL",
+      sources.billing.name,
+      p.rawCharges.length,
+      p.charges.map((charge) => charge.billedAt),
+      p.charges.length,
+      p.charges.length - placed,
+      0,
+    ));
+  }
   if (sources.catalog) {
     list.push(facts("CAT", sources.catalog.name, p.rawCatalog.length, [], 0, 0, 0));
   }
@@ -386,6 +421,7 @@ interface Mapped {
   serviceOrders: ServiceOrder[];
   processes?: ProcessInstance[];
   attempts: ProvisioningAttempt[];
+  charges?: BillingCharge[];
 }
 
 function withinPeriod(
@@ -427,6 +463,14 @@ function withinPeriod(
       serviceOrders: input.serviceOrders.filter((s) => !gone.so.has(s)),
       processes: input.processes?.filter((p) => !gone.process.has(p)),
       attempts: input.attempts.filter((a) => !gone.attempt.has(a)),
+      charges: input.charges?.filter((c) => {
+        if (c.orderRef && outside.has(c.orderRef)) return false;
+        if (!c.orderRef && c.soRef) {
+          const parent = input.serviceOrders.find((s) => s.soRef === c.soRef);
+          if (parent && outside.has(parent.orderRef)) return false;
+        }
+        return true;
+      }),
     },
   };
 }
@@ -450,6 +494,7 @@ async function prepare(deps: AuditDeps): Promise<Prepared> {
   const rawWorkOrders = sources.workOrders ? await collect(sources.workOrders) : [];
   const rawProcesses = sources.processes ? await collect(sources.processes) : [];
   const rawCatalog = sources.catalog ? await collect(sources.catalog) : [];
+  const rawCharges = sources.billing ? await collect(sources.billing) : [];
 
   say("correlating");
   const map: RecordMappers = sources.mappers ?? {
@@ -462,11 +507,14 @@ async function prepare(deps: AuditDeps): Promise<Prepared> {
     serviceOrders: rawServices.map(map.serviceOrder),
     processes: map.process ? rawProcesses.map(map.process) : undefined,
     attempts: rawAttempts.map(map.attempt),
+    charges: map.charge ? rawCharges.map(map.charge) : [],
   };
   const kept = sources.period ? withinPeriod(mapped, sources.period) : undefined;
-  const { orders, serviceOrders, processes, attempts } = kept?.input ?? mapped;
-  const correlation = correlate({ orders, serviceOrders, processes, attempts });
+  const { orders, serviceOrders, processes, attempts, charges } = kept?.input ?? mapped;
+  const correlation = correlate({ orders, serviceOrders, processes, attempts, charges });
   const warnings = bpmWarnings(processes ?? []);
+  const bundles = bundleWarning(correlation.orders);
+  if (bundles) warnings.push(bundles);
   for (const w of warnings) say(w);
   const submitted = orders.map((o) => o.submittedAt).filter((t) => !Number.isNaN(Date.parse(t)));
   const span = rangeOf(submitted);
@@ -493,6 +541,7 @@ async function prepare(deps: AuditDeps): Promise<Prepared> {
     rawWorkOrders,
     rawProcesses,
     rawCatalog,
+    rawCharges,
     correlation,
     period,
     warnings,
@@ -503,6 +552,7 @@ async function prepare(deps: AuditDeps): Promise<Prepared> {
       ...prepared,
       mapped: { orders, serviceOrders, processes: processes ?? [] },
       attempts,
+      charges: charges ?? [],
     });
     const quality = assessQuality(facts, {
       thresholds: sources.quality,
@@ -553,6 +603,7 @@ function recordsOf(p: Prepared): AuditResult["records"] {
     workOrders: p.rawWorkOrders,
     processes: p.rawProcesses,
     catalog: p.rawCatalog,
+    charges: p.rawCharges,
   };
 }
 
@@ -576,6 +627,7 @@ export async function runAudit(
     correlation,
     catalog: catalogOf(rawCatalog),
     period: sources.period,
+    billingRead: sources.billing !== undefined,
   };
   const evaluate = (cfg: ImpactConfig, announce = false) => {
     const found: Finding[] = [];
@@ -595,16 +647,17 @@ export async function runAudit(
         continue;
       }
       if (announce) say(`running ${rule.version}`);
-      const finding = rule.detect(correlation.orders, cfg, context);
+      const detected = rule.detect(correlation.orders, cfg, context);
+      const list = detected == null ? [] : Array.isArray(detected) ? [...detected] : [detected];
       outcomes.push({
         id: rule.id,
         title: rule.title,
         version: rule.version,
-        outcome: finding ? "found" : "nothing_found",
+        outcome: list.length > 0 ? "found" : "nothing_found",
         reason: null,
       });
-      if (finding) {
-        found.push(finding);
+      if (list.length > 0) {
+        found.push(...list);
         charged.push(...rule.charges(correlation.orders, cfg, context));
       }
     }
@@ -642,6 +695,7 @@ export async function runAudit(
   ];
   if (sources.workOrders) described.push([sources.workOrders, rawWorkOrders, "OMS"]);
   if (sources.processes) described.push([sources.processes, rawProcesses, "BPM"]);
+  if (sources.billing) described.push([sources.billing, prepared.rawCharges, "BILL"]);
   if (sources.catalog) described.push([sources.catalog, rawCatalog, "CAT"]);
   const reportSources = await Promise.all(described.map(([s, rows]) => describeSource(s, rows)));
   described.forEach(([, , system], index) => reportSources[index].system = system);
@@ -754,6 +808,12 @@ export async function runAudit(
       ),
     })),
     waiting: stageTimes(allJourneys, charges, correlation.orders.length),
+    orderViews: orderViewsOf(correlation.orders, findings),
+    sampling: samplingNote({
+      method: "full",
+      size: correlation.orders.length,
+      population: correlation.orders.length,
+    }),
   };
 
   return {

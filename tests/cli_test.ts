@@ -32,7 +32,13 @@ async function snapshot(name: string, actual: string) {
 
 async function demoCopy(edit: Record<string, (t: string) => string> = {}) {
   const dir = await Deno.makeTempDir();
-  for (const f of ["oms_orders.csv", "bpm_history.jsonl", "provisioning.jsonl", "catalog.json"]) {
+  for (const f of [
+    "oms_orders.csv",
+    "bpm_history.jsonl",
+    "provisioning.jsonl",
+    "catalog.json",
+    "billing.jsonl",
+  ]) {
     const text = await Deno.readTextFile(`data/demo/${f}`);
     await Deno.writeTextFile(`${dir}/${f}`, edit[f] ? edit[f](text) : text);
   }
@@ -45,7 +51,7 @@ Deno.test("a full run says what it read, joined, checked, found and wrote", asyn
     const r = await run(["--dataset", "data/demo", "--out", out], out);
     assertEquals(r.code, 0);
     await snapshot("cli_full_run.txt", r.text);
-    for (const f of ["findings.json", "report.html", "quality.json"]) {
+    for (const f of ["findings.json", "report.html", "quality.json", "manifest.json"]) {
       assert((await Deno.stat(`${out}/${f}`)).isFile, f);
     }
   } finally {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** The process orchestrator history and the activation history, one JSON object per line. */
 
+import type { SystemId } from "../../domain/model.ts";
 import type { EvidenceSource, RawRecord } from "../../ports/evidence_source.ts";
 import {
   type FileCoverage,
@@ -101,7 +102,7 @@ abstract class JsonlSource implements EvidenceSource {
   }
 
   protected abstract record(view: RowView, row: Row): { id: string; value: Row };
-  protected abstract readonly system: "BPM" | "PROV";
+  protected abstract readonly system: SystemId;
 
   async *read(): AsyncIterable<RawRecord> {
     const seen = new Map<string, string>();
@@ -258,6 +259,39 @@ export class FileProvisioningSource extends JsonlSource {
         started_at: view.date("started_at", true),
         ended_at: view.date("ended_at"),
         ...raws(view, "started_at", "ended_at"),
+      },
+    };
+  }
+}
+
+const CHARGE_KINDS = ["recurring", "one_off", "credit", "equipment"];
+
+/** Billing lines, one per line. `kind` is an enum, not a state table. */
+export class FileBillingSource extends JsonlSource {
+  readonly name = "BILL charges (file)";
+  protected readonly system = "BILL" as const;
+
+  protected record(view: RowView) {
+    const id = view.id("charge_ref", true)!;
+    const kind = view.text("kind");
+    if (kind === null || !CHARGE_KINDS.includes(kind)) {
+      throw new FileError(
+        this.path,
+        view.line,
+        "kind",
+        `must be one of ${CHARGE_KINDS.join(", ")}`,
+      );
+    }
+    return {
+      id,
+      value: {
+        charge_ref: id,
+        order_ref: view.id("order_ref"),
+        so_ref: view.id("so_ref"),
+        billed_at: view.date("billed_at", true),
+        kind,
+        attempt_ref: view.id("attempt_ref"),
+        ...raws(view, "billed_at"),
       },
     };
   }

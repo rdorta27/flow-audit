@@ -175,7 +175,12 @@ Deno.test("full-size run over data/demo: counts, links and R04 as on the stub", 
   assertEquals(r.workOrders.length, EXPECTED.work_orders);
   assertEquals(r.processes.length, EXPECTED.processes);
   assertEquals(r.activations.length, EXPECTED.attempts);
-  assertEquals(result.findings.map((f) => f.id), ["R01", "R02", "R03", "R04", "R05"]);
+  for (const id of ["R01", "R02", "R03", "R04", "R05"]) {
+    assert(result.findings.some((f) => f.id === id), id);
+  }
+  for (const f of result.findings) {
+    if (!["R01", "R02", "R03", "R04"].includes(f.id)) assertEquals(f.inTotal, false, f.id);
+  }
   assert(summaryLines(result).includes("R04@2 · 20 orders · estimate 30 h"));
   const attempts = result.report.correlation.links["attempt->service_order"];
   assertEquals(attempts.explicit, EXPECTED.attempts - 300);

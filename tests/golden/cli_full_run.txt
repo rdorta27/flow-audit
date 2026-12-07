@@ -3,35 +3,67 @@ err| flow-audit: reading the exports in data/demo
 err| flow-audit: read 5,023 rows from data/demo/oms_orders.csv
 err| flow-audit: read 5,021 rows from data/demo/bpm_history.jsonl
 err| flow-audit: read 5,390 rows from data/demo/provisioning.jsonl
+err| flow-audit: read 9,661 rows from data/demo/billing.jsonl
 err| flow-audit: joined 5,000 orders: 15,134 links sure, 300 inferred, 0 not joined
 err| flow-audit: gate passed
-err| flow-audit: R01@1 found 400 orders (estimate 283.3 h with the example rates)
-err| flow-audit: R02@1 found 4,167 orders (estimate 347.3 h with the example rates)
+err| flow-audit: R01@2 found 400 orders (estimate 283.3 h with the example rates)
+err| flow-audit: R02@2 found 4,167 orders (estimate 347.3 h with the example rates)
 err| flow-audit: R03@1 found 50 orders (estimate 317 h with the example rates)
 err| flow-audit: R04@2 found 20 orders (estimate 30 h with the example rates)
 err| flow-audit: R05@1 found 300 orders (estimate 225 h with the example rates)
+err| flow-audit: R06@1 found 50 orders (estimate 4.2 h with the example rates)
+err| flow-audit: R07@1 found 40 orders (estimate 0 h with the example rates)
+err| flow-audit: R08@1 found 10 orders (estimate 0 h with the example rates)
+err| flow-audit: R09@1 found 15 orders (estimate 0 h with the example rates)
+err| flow-audit: R10@1 found 300 orders (estimate 225 h with the example rates)
+err| flow-audit: R11@1 found 430 orders (estimate 35.9 h with the example rates)
+err| flow-audit: R12@1 found 20 orders (estimate 0 h with the example rates)
+err| flow-audit: R17@1 found 2 orders (estimate 0 h with the example rates)
+err| flow-audit: R21@1 found 10 orders (estimate 0 h with the example rates)
+err| flow-audit: C01@1 found 0 orders (estimate 0 h with the example rates)
+err| flow-audit: C02@1 found 0 orders (estimate 0 h with the example rates)
+err| flow-audit: C03@1 found 0 orders (estimate 0 h with the example rates)
+err| flow-audit: C04@1 found 0 orders (estimate 0 h with the example rates)
+err| flow-audit: C05@1 found 0 orders (estimate 0 h with the example rates)
 out| Orders read: 5,000 · service orders: 5,023 · activations: 5,390
 out| Work orders read: 5,000 · processes: 5,021
 out| Links service_order->order: explicit 5,023
 out| Links process->service_order: explicit 5,021
 out| Links process->order: none
 out| Links attempt->service_order: explicit 5,090 · inferred 300
-out| R01@1 · 400 orders · estimate 283.3 h
-out| R02@1 · 4,167 orders · estimate 347.3 h
+out| R01@2 · 400 orders · estimate 283.3 h
+out| R02@2 · 4,167 orders · estimate 347.3 h
 out| R03@1 · 50 orders · estimate 317 h
 out| R04@2 · 20 orders · estimate 30 h
 out| R05@1 · 300 orders · estimate 225 h
+out| R06@1 · 50 orders · estimate 4.2 h
+out| R07@1 · 40 orders · estimate 0 h
+out| R08@1 · 10 orders · estimate 0 h
+out| R09@1 · 15 orders · estimate 0 h
+out| R10@1 · 300 orders · estimate 225 h
+out| R11@1 · 430 orders · estimate 35.9 h
+out| R12@1 · 20 orders · estimate 0 h
+out| R17@1 · 2 orders · estimate 0 h
+out| R21@1 · 10 orders · estimate 0 h
+out| C01@1 · 0 orders · estimate 0 h
+out| C02@1 · 0 orders · estimate 0 h
+out| C03@1 · 0 orders · estimate 0 h
+out| C04@1 · 0 orders · estimate 0 h
+out| C05@1 · 0 orders · estimate 0 h
 out| 4,467 of 5,000 orders have a problem (estimate 925.9 h with the example rates, each order once)
 out| Assumptions: 6 rates and thresholds, each with a declared source; table with range, source and owner: <tmp>/report.html#as
 out| Quality gate: passed
 out| Quality OMS OMS orders (file): 5,000 records · 2026-09-01 to 2026-10-01 · window covered 100%
 out| Quality BPM BPM processes (file): 5,021 records · 2026-09-01 to 2026-10-01 · window covered 99.7%
 out| Quality PROV PROV activation attempts (file): 5,390 records · 2026-09-01 to 2026-10-01 · window covered 99%
-out| Quality CAT CAT catalog (file): 7 records · no dates · window covered n/a
+out| Quality BILL BILL charges (file): 9,661 records · 2026-09-03 to 2026-10-01 · window covered 90.6%
+out| Quality CAT CAT catalog (file): 12 records · no dates · window covered n/a
 out| Coverage data/demo/oms_orders.csv: 5,023 rows · 100% with every state mapped · order states 100% mapped · service_order states 100% mapped · work_order_kind states 100% mapped · work_order states 100% mapped · 23 repeated rows merged
 out| Coverage data/demo/bpm_history.jsonl: 5,021 rows · 100% with every state mapped · process states 100% mapped
 out| Coverage data/demo/provisioning.jsonl: 5,390 rows · 100% with every state mapped · attempt states 100% mapped
+out| Coverage data/demo/billing.jsonl: 9,661 rows · 100% with every state mapped
 err| flow-audit: wrote <tmp>/findings.json
 err| flow-audit: wrote <tmp>/report.html
 err| flow-audit: wrote <tmp>/findings.csv
+err| flow-audit: wrote <tmp>/manifest.json
 err| flow-audit: wrote <tmp>/quality.json

@@ -7,7 +7,7 @@
  * these are types only.
  */
 
-export type SystemId = "CAT" | "OMS" | "BPM" | "PROV";
+export type SystemId = "CAT" | "OMS" | "BPM" | "PROV" | "BILL";
 
 export type EntityKind =
   | "order"
@@ -15,7 +15,8 @@ export type EntityKind =
   | "work_order"
   | "process"
   | "activity"
-  | "attempt";
+  | "attempt"
+  | "charge";
 
 export type Actor = "system" | "human" | "partner";
 
@@ -189,6 +190,27 @@ export interface ServiceOrder {
    * orders over one item is a duplicate, two over different items is a multi-line order.
    */
   productOrderItemRef?: string;
+  /**
+   * Every product-order item this service order decomposes (M2-11).
+   * `productOrderItemRef` stays the first, for callers that read one.
+   */
+  itemRefs?: string[];
+  provenance?: Provenance;
+}
+
+/** One charge, credit or equipment line from the billing export (M1-06). No money amounts. */
+export type ChargeKind = "recurring" | "one_off" | "credit" | "equipment";
+
+export interface BillingCharge {
+  chargeRef: string;
+  /** The product order, when the export names it. */
+  orderRef?: string;
+  soRef?: string;
+  /** When billing started, or when the credit was issued. ISO 8601 UTC. */
+  billedAt: string;
+  kind: ChargeKind;
+  /** The activation attempt a credit refers to, when the export names it. */
+  attemptRef?: string;
   provenance?: Provenance;
 }
 
@@ -458,7 +480,9 @@ export type FindingStatus =
   | "suspected"
   | "not_detected"
   | "insufficient_evidence"
-  | "not_evaluable";
+  | "not_evaluable"
+  /** The pattern is there, but the client has not confirmed why (M3-16). Hours are not confirmed. */
+  | "to_validate";
 
 export type EvidenceLevel = "strong" | "weak" | "history";
 
@@ -698,6 +722,10 @@ export interface AuditReport {
   scaling?: ReportScaling;
   /** Measured time per stage (M4-10). Not part of `totals`. */
   waiting: WaitingReport;
+  /** Orders that carry a finding, for the lookup (M4-08). */
+  orderViews?: OrderView[];
+  /** Full export or a declared sample (M5-16). */
+  sampling?: SamplingNote;
 }
 
 export interface ImpactRates {
@@ -753,6 +781,12 @@ export interface ActivationRequirement {
   attribute: string;
   requiredBy: SystemId;
   viaTask: string;
+  /**
+   * The client confirmed that the manual task exists because the attribute is missing (M3-16).
+   * Absent or true: the hours are confirmed. False: the finding is `to_validate` and its hours
+   * use the low end of the rate, outside the confirmed total.
+   */
+  confirmed?: boolean;
 }
 
 export interface R01Config {
@@ -778,11 +812,60 @@ export interface R03Config {
   humanManagementTasks?: string[];
 }
 
+/** R06: silence after which a non-terminal order is stuck. Uses `thresholds.stuck_after_hours`. */
+export interface R06Config {
+  /** States that are a deliberate pause, not aging. Default `SUSPENDED`. */
+  pausedStates?: OrderState[];
+}
+
+/** R11 and the activation family. */
+export interface ActivationFamilyConfig {
+  /** Success after at least this many attempts is hidden retry work. Default 2. */
+  minAttempts?: number;
+  /** This many attempts inside the retry window is a storm. Default 5. */
+  stormAttempts?: number;
+  /** The same task name this many times is a rework loop. Default 3. */
+  reworkRepeats?: number;
+  /** Assignee changes that count as ping-pong. Default 4. */
+  pingPongHandoffs?: number;
+  /** The same fallout task this many times is re-entrant. Default 2. */
+  falloutRepeats?: number;
+  /** Fallout task names. Default `fallout_review`. */
+  falloutTasks?: string[];
+}
+
 /** Per-rule settings; every part is optional and a missing part means "none declared". */
 export interface RuleSettings {
   r01?: R01Config;
   r02?: R02Config;
   r03?: R03Config;
+  r06?: R06Config;
+  activation?: ActivationFamilyConfig;
+}
+
+/** One order as the report's lookup shows it (M4-08). */
+export interface OrderView {
+  orderRef: string;
+  state: OrderState;
+  /** Finding ids, in rule order. */
+  findings: string[];
+  /** Titles, same order as `findings`, so the page can show them without the code alone. */
+  titles: string[];
+  records: { system: SystemId; externalId: string }[];
+}
+
+/**
+ * Whether this run is the whole export or a sample (M5-16). Extrapolation is allowed only
+ * when `extrapolated` is true, and then `errorInterval` is the 95% interval on a proportion.
+ */
+export interface SamplingNote {
+  method: "full" | "random";
+  size: number;
+  population: number;
+  extrapolated: boolean;
+  /** Half-width of a 95% interval on a proportion, or null when the run is the whole export. */
+  errorInterval: number | null;
+  note: string;
 }
 
 /**

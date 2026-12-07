@@ -87,7 +87,8 @@
         {
           "attribute": "capacity_profile",
           "required_by": "PROV",
-          "via_task": "capacity_check"
+          "via_task": "capacity_check",
+          "confirmed": true
         }
       ]
     },

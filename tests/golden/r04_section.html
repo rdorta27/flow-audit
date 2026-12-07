@@ -1,6 +1,7 @@
 <article class="card finding" id="R04" data-rule="R04@2">
 <header><h3>Duplicate service order (R04)</h3>
 <p class="chips"><span class="chip s-oms" data-term="OMS" title="Receives the customer's order and splits it into service orders.">Order manager (OMS)</span> <span class="sev sev-medium"><abbr class="term" data-term="medium" title="Below the high thresholds.">Medium</abbr></span></p></header>
+
 <dl class="steps">
 <dt>What happens</dt><dd>A second service order exists for the same order line. When activation failed, a retry created a new order instead of reusing the first.</dd>
 <dt>In how many orders</dt><dd><span class="tag"><abbr class="term" data-term="measured" title="Counted in the records. Orders, cases and records are measured.">Measured</abbr></span> <span class="big">20</span> orders, 0.4% of those read.</dd>

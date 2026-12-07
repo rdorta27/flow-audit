@@ -19,6 +19,7 @@ export const SYSTEM_PLAIN: Record<SystemId, string> = {
   OMS: "Order manager",
   BPM: "Process orchestrator",
   PROV: "Activation system",
+  BILL: "Billing",
 };
 
 /** Plain names of the standard APIs (TM Forum) the sources are read from. */
@@ -41,6 +42,10 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
   PROV: {
     plain: SYSTEM_PLAIN.PROV,
     means: "Turns the service on in the network. Each try is an activation attempt.",
+  },
+  BILL: {
+    plain: SYSTEM_PLAIN.BILL,
+    means: "Records when a charge started, and credits. Amounts are not read.",
   },
   TMF622: { plain: API_PLAIN.TMF622, means: "The standard way to read customer orders." },
   TMF641: {

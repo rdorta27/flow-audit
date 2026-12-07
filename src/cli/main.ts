@@ -25,6 +25,7 @@ import {
   Redactor,
 } from "../adapters/export/redaction.ts";
 import { assertOutNotInInput, EngagementError, exists, resolveEngagement } from "./engagement.ts";
+import { manifestOf, manifestText, sha256Hex, signManifest } from "../domain/manifest.ts";
 
 const DEFAULT_CONFIG = new URL("../../data/demo/config.json", import.meta.url);
 const DEFAULT_MAPPING = new URL("../../data/demo/mapping.json", import.meta.url);
@@ -45,8 +46,9 @@ Usage:
   deno task audit --source stub [options]        simulated TMF server (\`deno task stub\`)
 
 What to read:
-  --dataset <dir>     Folder with the four exports: catalog.json, oms_orders.csv,
-                      bpm_history.jsonl, provisioning.jsonl. The demo is data/demo.
+  --dataset <dir>     Folder with the exports: catalog.json, oms_orders.csv,
+                      bpm_history.jsonl, provisioning.jsonl and billing.jsonl.
+                      The demo is data/demo.
   --mapping <file>    How the client's columns, states, ids, dates and time zones map to
                       ours. Default: data/demo/mapping.json (docs/architecture/mapping.md).
   --config <file>     Minutes per task and thresholds. Default: data/demo/config.json.
@@ -56,9 +58,9 @@ What to read:
                       FLOW_AUDIT_TMF_PAGE_SIZE, FLOW_AUDIT_TMF_MAX_REQUESTS.
 
 What to write:
-  --out <dir>         Existing folder for findings.json, findings.csv, report.html and
-                      quality.json (with --check, only quality.json). The \`audit\` task
-                      writes only under ./out.
+  --out <dir>         Existing folder for findings.json, findings.csv, report.html,
+                      quality.json and manifest.json (with --check, only quality.json).
+                      The \`audit\` task writes only under ./out.
   --quiet             No progress lines on stderr, and one line on stdout: the result.
 
 Before trusting the result:
@@ -266,6 +268,7 @@ export async function writeReports(
     [`${dir}/report.html`, renderHtml(report, quality)],
   ];
   if (charges) files.push([`${dir}/findings.csv`, renderFindingsCsv(report.findings, charges)]);
+  const written: { name: string; text: string }[] = [];
   for (const [path, raw] of files) {
     let text = raw;
     if (confidential) {
@@ -283,8 +286,41 @@ export async function writeReports(
     } catch (error) {
       throw new Error(`cannot write ${path}: ${(error as Error).message}`);
     }
+    written.push({ name: path.split("/").pop() ?? path, text });
   }
-  return files.map(([path]) => path);
+  const hashed = [];
+  for (const file of written) {
+    hashed.push({
+      name: file.name,
+      sha256: await sha256Hex(new TextEncoder().encode(file.text)),
+    });
+  }
+  const body = manifestOf(report, hashed);
+  const key = await signingKey();
+  const signature = key ? await signManifest(manifestText(body), key) : undefined;
+  const manifest = signature ? { ...body, signature } : body;
+  const manifestPath = `${dir}/manifest.json`;
+  try {
+    await Deno.writeTextFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+  } catch (error) {
+    throw new Error(`cannot write ${manifestPath}: ${(error as Error).message}`);
+  }
+  return [...written.map((file) => `${dir}/${file.name}`), manifestPath];
+}
+
+/** Signs the manifest only when the process was already allowed to read the key. */
+async function signingKey(): Promise<string | undefined> {
+  try {
+    const status = await Deno.permissions.query({
+      name: "env",
+      variable: "FLOW_AUDIT_SIGN_KEY",
+    });
+    if (status.state !== "granted") return undefined;
+    const key = Deno.env.get("FLOW_AUDIT_SIGN_KEY");
+    return key ? key : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const n = (value: number) => value.toLocaleString("en-US");
@@ -330,9 +366,12 @@ export function summaryLines(result: AuditResult): string[] {
         `estimate ${n(Math.round(f.cost.hoursMonth * 10) / 10)} h`,
     );
   }
-  if (result.findings.length > 0) {
-    const ids = new Set(result.findings.map((f) => f.id));
-    const sum = result.findings.reduce((a, f) => a + f.affectedOrders, 0);
+  const counted = result.findings.filter((f) =>
+    f.status === "detected" && (f.inTotal || f.id === "R05")
+  );
+  if (counted.length > 0) {
+    const ids = new Set(counted.map((f) => f.id));
+    const sum = counted.reduce((a, f) => a + f.affectedOrders, 0);
     const repeats = Object.values(report.overlap.byOrder).reduce(
       (a, rules) => a + Math.max(0, rules.filter((r) => ids.has(r)).length - 1),
       0,

@@ -35,6 +35,23 @@ export const RULE_SYSTEMS: Readonly<Record<string, readonly SystemId[]>> = {
   R03: ["OMS", "BPM"],
   R04: ["OMS"],
   R05: ["OMS", "PROV"],
+  R06: ["OMS", "BPM"],
+  R07: ["OMS", "PROV", "BILL"],
+  R08: ["BILL", "PROV"],
+  R09: ["BILL", "PROV"],
+  R10: ["PROV"],
+  R11: ["PROV"],
+  R12: ["OMS"],
+  R13: ["OMS"],
+  R14: ["OMS", "PROV"],
+  R15: ["PROV"],
+  R16: ["BPM"],
+  R17: ["BPM"],
+  R18: ["BPM"],
+  R19: ["BPM"],
+  R20: ["BPM"],
+  R21: ["BILL", "PROV"],
+  C: ["CAT"],
 };
 
 /** Systems the audit cannot run without; the others are optional evidence. */

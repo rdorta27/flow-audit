@@ -35,7 +35,12 @@ Deno.test("the pipeline over the stub gives R01, R04 and R05 (no catalog, so no 
   assertEquals(result.records.productOrders.length, EXPECTED.orders);
   assertEquals(result.records.serviceOrders.length, EXPECTED.service_orders);
   assertEquals(result.records.activations.length, EXPECTED.attempts);
-  assertEquals(result.findings.map((f) => f.id), ["R01", "R04", "R05"]);
+  for (const id of ["R01", "R04", "R05"]) {
+    assert(result.findings.some((f) => f.id === id), id);
+  }
+  for (const f of result.findings) {
+    if (f.id !== "R01" && f.id !== "R04") assertEquals(f.inTotal, false, f.id);
+  }
   const finding = result.findings.find((f) => f.id === "R04")!;
   assertEquals(finding.ruleVersion, "R04@2");
   assertEquals(finding.affectedOrders, EXPECTED.findings.R04.affected_orders);

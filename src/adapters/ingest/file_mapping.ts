@@ -4,6 +4,8 @@
 import type {
   Activity,
   Actor,
+  BillingCharge,
+  ChargeKind,
   ItemAction,
   Order,
   OrderItem,
@@ -15,6 +17,7 @@ import type {
   WorkOrder,
 } from "../../domain/model.ts";
 import type { RawRecord } from "../../ports/evidence_source.ts";
+import { FileError } from "./file_common.ts";
 
 /** The reader already translated the state; `null` means the mapping let it through unmapped. */
 const orderState = (canonical: unknown): OrderState =>
@@ -228,6 +231,29 @@ export function mapFileAttempt(r: RawRecord): ProvisioningAttempt {
     errorCode: optional(v.error_code),
     startedAt: str(v.started_at),
     endedAt: optional(v.ended_at),
+    provenance: r.provenance,
+  };
+}
+
+const CHARGE_KINDS: readonly ChargeKind[] = ["recurring", "one_off", "credit", "equipment"];
+
+/** One billing line. A kind outside the enum fails the row; it is not a state. */
+export function mapFileCharge(r: RawRecord): BillingCharge {
+  const v = r.value;
+  const kind = CHARGE_KINDS.find((k) => k === v.kind);
+  if (!kind) {
+    throw new FileError(r.source, r.line, "kind", "must be recurring, one_off, credit or equipment");
+  }
+  const orderRef = optional(v.order_ref);
+  const soRef = optional(v.so_ref);
+  const attemptRef = optional(v.attempt_ref);
+  return {
+    chargeRef: str(v.charge_ref),
+    ...(orderRef ? { orderRef } : {}),
+    ...(soRef ? { soRef } : {}),
+    billedAt: str(v.billed_at),
+    kind,
+    ...(attemptRef ? { attemptRef } : {}),
     provenance: r.provenance,
   };
 }

@@ -15,7 +15,10 @@ const baseline = affected(base);
 const warnings = (r: { quality?: { warnings: string[] } }) => r.quality?.warnings ?? [];
 
 Deno.test("the clean demo is the baseline: the gate is silent and the five numbers hold", () => {
-  assertEquals(baseline, { R01: 400, R02: 4167, R03: 50, R04: 20, R05: 300 });
+  assertEquals(
+    Object.fromEntries(["R01", "R02", "R03", "R04", "R05"].map((id) => [id, baseline[id]])),
+    { R01: 400, R02: 4167, R03: 50, R04: 20, R05: 300 },
+  );
   assertEquals(warnings(base), []);
 });
 
@@ -27,7 +30,7 @@ Deno.test("10% of PROV rows dropped: the gate warns and no finding grows", async
     },
   });
   assert(warnings(result).some((w) => w.includes("no activation attempt")), "no warning");
-  for (const [id, n] of Object.entries(affected(result))) assert(n <= baseline[id], `${id} grew`);
+  for (const [id, n] of Object.entries(affected(result))) assert(n <= (baseline[id] ?? 0), `${id} grew`);
 });
 
 Deno.test("dropping succeeded attempts: whatever grows, the gate said rows may be missing", async () => {
@@ -37,7 +40,7 @@ Deno.test("dropping succeeded attempts: whatever grows, the gate said rows may b
     "provisioning.jsonl": (t) =>
       join([], split(t).rows.filter((l) => !(l.includes('"succeeded"') && seen++ % 10 === 0))),
   });
-  const grew = Object.entries(affected(result)).filter(([id, n]) => n > baseline[id]);
+  const grew = Object.entries(affected(result)).filter(([id, n]) => n > (baseline[id] ?? 0));
   const said = warnings(result).some((w) => w.includes("rows may be missing"));
   assert(said, "the gate did not warn");
   assert(grew.length === 0 || said, "a finding grew without a warning");
@@ -71,12 +74,23 @@ const shift = (hours: number) => (text: string) =>
 Deno.test("a time-zone mistake that puts attempts before their service order is caught", async () => {
   const result = await auditCopy(DEMO, { "provisioning.jsonl": shift(-5) });
   assert(warnings(result).some((w) => w.includes("before their service order")), "no warning");
-  for (const [id, n] of Object.entries(affected(result))) assert(n <= baseline[id], `${id} grew`);
+  for (const [id, n] of Object.entries(affected(result))) assert(n <= (baseline[id] ?? 0), `${id} grew`);
 });
 
-Deno.test("known limit: a whole file shifted later is consistent with itself and not seen", async () => {
+Deno.test("shifting provisioning later is seen as billing that starts before activation", async () => {
+  // The attempts move and the charge lines do not, so charges now start before the activation.
+  // The gate stays quiet: the file is still consistent with itself. The billing rule is what sees it.
   const result = await auditCopy(DEMO, { "provisioning.jsonl": shift(5) });
-  assertEquals(affected(result), baseline);
+  const found = affected(result);
+  assert((found.R08 ?? 0) > (baseline.R08 ?? 0), "the early charges were not seen");
+  for (const [id, n] of Object.entries(baseline)) {
+    if (id === "R08") continue;
+    assertEquals(found[id], n, id);
+  }
+  for (const id of Object.keys(found)) {
+    if (id === "R08" || id in baseline) continue;
+    throw new Error(`${id} appeared`);
+  }
   assertEquals(warnings(result), []);
 });
 
@@ -114,5 +128,5 @@ Deno.test("renamed states let through as unmapped fail the gate and are not read
   }
   const forced = await auditCopy(DEMO, edit, { mapping, force: true });
   assertEquals(forced.quality?.forced, true);
-  for (const [id, n] of Object.entries(affected(forced))) assert(n <= baseline[id], `${id} grew`);
+  for (const [id, n] of Object.entries(affected(forced))) assert(n <= (baseline[id] ?? 0), `${id} grew`);
 });

@@ -1,12 +1,12 @@
 # Product
 
-Flow Audit is a workbench for auditing the end-to-end order flow of a BSS stack. It reads evidence exported from the systems involved — product catalog, order management (OMS), process orchestration (BPM) and provisioning — reconstructs how every order travelled through them, detects where it broke, quantifies what that break costs, and produces a report that can be handed to a client.
+Flow Audit is a workbench for auditing the end-to-end order flow of a BSS stack. It reads evidence exported from the systems involved — product catalog, order management (OMS), process orchestration (BPM), provisioning and billing — reconstructs how every order travelled through them, detects where it broke, quantifies what that break costs, and produces a report that can be handed to a client. Billing is counts and days, never money (D-21).
 
 It does not implement, configure or monitor those systems. It observes them.
 
-> **Status: under construction — version 0.5.1, after Client-ready (0.5.0).**
-> `deno task audit --dataset data/demo` reads the four file exports, joins them, runs a quality
-> gate and rules R01 to R05, and writes `findings.json` and `report.html`. The data is simulated.
+> **Status: under construction — version 0.5.5, candidate for Order-to-cash (0.6.0), after Client-ready (0.5.0).**
+> `deno task audit --dataset data/demo` reads the five file exports, joins them, runs a quality
+> gate and the rules, and writes `findings.json`, `report.html` and `manifest.json`. The labelled hour total is still R01 to R04. The data is simulated.
 > There is no commercial offer (D-17). Demo 1 (0.4.0) is closed.
 
 ## The problem

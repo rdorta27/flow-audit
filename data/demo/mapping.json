@@ -90,5 +90,18 @@
     "states": {
       "attempt": { "pending": "pending", "failed": "failed", "succeeded": "succeeded" }
     }
+  },
+  "billing": {
+    "file": "billing.jsonl",
+    "format": "jsonl",
+    "evidence_kind": "history",
+    "fields": {
+      "charge_ref": "charge_ref",
+      "order_ref": "order_ref",
+      "so_ref": "so_ref",
+      "billed_at": "billed_at",
+      "kind": "kind",
+      "attempt_ref": "attempt_ref"
+    }
   }
 }

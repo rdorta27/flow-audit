@@ -3,11 +3,20 @@ out| Quality gate: FAILED
 out| Quality OMS OMS orders (file): 5,000 records · 2026-09-01 to 2026-10-01 · window covered 100%
 out| Quality BPM BPM processes (file): 5,021 records · 2026-09-01 to 2026-10-01 · window covered 99.7%
 out| Quality PROV PROV activation attempts (file): 3,691 records · 2026-09-01 to 2026-09-20 · window covered 65.5%
-out| Quality CAT CAT catalog (file): 7 records · no dates · window covered n/a
+out| Quality BILL BILL charges (file): 9,661 records · 2026-09-03 to 2026-10-01 · window covered 90.6%
+out| Quality CAT CAT catalog (file): 12 records · no dates · window covered n/a
 out| Problem: PROV (PROV activation attempts (file)) covers 65.5% of the audited window 2026-09-01 to 2026-10-01: its records run 2026-09-01 to 2026-09-20; the gate needs 90%
 out| Warning: PROV (PROV activation attempts (file)): 1,701 of 4,931 active or failed service orders (34.5%) have no activation attempt; rows may be missing from the export, and a retry that is missing reads as fallout
 out| Not evaluable: R01: PROV covers 65.5% of the audited window
 out| Not evaluable: R05: PROV covers 65.5% of the audited window
+out| Not evaluable: R07: PROV covers 65.5% of the audited window
+out| Not evaluable: R08: PROV covers 65.5% of the audited window
+out| Not evaluable: R09: PROV covers 65.5% of the audited window
+out| Not evaluable: R10: PROV covers 65.5% of the audited window
+out| Not evaluable: R11: PROV covers 65.5% of the audited window
+out| Not evaluable: R14: PROV covers 65.5% of the audited window
+out| Not evaluable: R15: PROV covers 65.5% of the audited window
+out| Not evaluable: R21: PROV covers 65.5% of the audited window
 err| flow-audit: error: the data failed the quality gate (1 problem)
 err|   where: the Quality lines above (and quality.json with --out)
 err|   next:  fix the export and run again, or run with --force to audit it anyway (the answer says it was forced)

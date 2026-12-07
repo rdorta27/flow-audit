@@ -135,6 +135,36 @@
           ]
         }
       ]
+    },
+    {
+      "spec_id": "SPEC-HYGIENE",
+      "name": "Hygiene spec",
+      "service_type": "residential-satellite-internet",
+      "attributes": [
+        {
+          "name": "capacity_profile",
+          "type": "string",
+          "required": true,
+          "used_by": [
+            "PROV"
+          ]
+        }
+      ]
+    },
+    {
+      "spec_id": "SPEC-ORPHAN",
+      "name": "Spec nobody sells",
+      "service_type": "residential-satellite-internet",
+      "attributes": [
+        {
+          "name": "capacity_profile",
+          "type": "string",
+          "required": true,
+          "used_by": [
+            "PROV"
+          ]
+        }
+      ]
     }
   ],
   "offers": [
@@ -187,6 +217,58 @@
           "valid_to": null,
           "price_usd": 229,
           "spec_id": "SPEC-SKYHOME-200-V2"
+        }
+      ]
+    },
+    {
+      "offer_id": "OFFER-NOSPEC",
+      "name": "Offer with no spec",
+      "family": "Hygiene",
+      "status": "active",
+      "versions": [
+        {
+          "version": "v1",
+          "valid_from": "2026-01-01T00:00:00.000Z",
+          "valid_to": null,
+          "price_usd": 0,
+          "spec_id": "SPEC-MISSING"
+        }
+      ]
+    },
+    {
+      "offer_id": "OFFER-OVERLAP",
+      "name": "Offer with two live versions",
+      "family": "Hygiene",
+      "status": "active",
+      "versions": [
+        {
+          "version": "v1",
+          "valid_from": "2026-01-01T00:00:00.000Z",
+          "valid_to": "2026-12-01T00:00:00.000Z",
+          "price_usd": 0,
+          "spec_id": "SPEC-HYGIENE"
+        },
+        {
+          "version": "v2",
+          "valid_from": "2026-06-01T00:00:00.000Z",
+          "valid_to": null,
+          "price_usd": 0,
+          "spec_id": "SPEC-HYGIENE"
+        }
+      ]
+    },
+    {
+      "offer_id": "OFFER-STALE",
+      "name": "Active offer outside the period",
+      "family": "Hygiene",
+      "status": "active",
+      "versions": [
+        {
+          "version": "v1",
+          "valid_from": "2024-01-01T00:00:00.000Z",
+          "valid_to": "2025-01-01T00:00:00.000Z",
+          "price_usd": 0,
+          "spec_id": "SPEC-HYGIENE"
         }
       ]
     }

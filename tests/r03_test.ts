@@ -177,7 +177,7 @@ Deno.test("the BPM model v2 fields survive the file reader", async () => {
   const dir = await Deno.makeTempDir();
   try {
     const demo = new URL("../data/demo/", import.meta.url);
-    for (const f of ["oms_orders.csv", "provisioning.jsonl", "catalog.json"]) {
+    for (const f of ["oms_orders.csv", "provisioning.jsonl", "catalog.json", "billing.jsonl"]) {
       await Deno.copyFile(new URL(f, demo), `${dir}/${f}`);
     }
     const bpm = (await Deno.readTextFile(new URL("bpm_history.jsonl", demo))).split("\n")

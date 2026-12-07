@@ -19,6 +19,7 @@
 
 import { itemReplacementOwners, replacedOrderRefs, replacementIndex } from "./amendments.ts";
 import type {
+  BillingCharge,
   Order,
   OrderJourney,
   ProcessInstance,
@@ -57,6 +58,8 @@ export interface CorrelationInput {
   serviceOrders: readonly ServiceOrder[];
   processes?: readonly ProcessInstance[];
   attempts: readonly ProvisioningAttempt[];
+  /** Billing lines (M1-06). Absent when that export was not read. */
+  charges?: readonly BillingCharge[];
 }
 
 export interface CorrelatedOrder {
@@ -64,6 +67,8 @@ export interface CorrelatedOrder {
   serviceOrders: Linked<ServiceOrder>[];
   processes: Linked<ProcessInstance>[];
   attempts: Linked<ProvisioningAttempt>[];
+  /** Charges that name this order. Empty when billing was not read. */
+  charges: BillingCharge[];
 }
 
 export interface DuplicateId {
@@ -437,7 +442,13 @@ export function correlate(input: CorrelationInput): CorrelationResult {
   const journeys = new Map<string, CorrelatedOrder>();
   for (const [ref, list] of ordersById) {
     if (list.length === 1) {
-      journeys.set(ref, { order: list[0], serviceOrders: [], processes: [], attempts: [] });
+      journeys.set(ref, {
+        order: list[0],
+        serviceOrders: [],
+        processes: [],
+        attempts: [],
+        charges: [],
+      });
     }
   }
   const unresolved: CorrelationResult["unresolved"] = {
@@ -470,10 +481,21 @@ export function correlate(input: CorrelationInput): CorrelationResult {
   }
 
   const orders = [...journeys.values()].sort(byId((j) => j.order.orderRef));
+  const orderBySo = new Map(input.serviceOrders.map((s) => [s.soRef, s.orderRef]));
+  for (const charge of input.charges ?? []) {
+    const ref = charge.orderRef && journeys.has(charge.orderRef)
+      ? charge.orderRef
+      : charge.soRef
+      ? orderBySo.get(charge.soRef)
+      : undefined;
+    const journey = ref ? journeys.get(ref) : undefined;
+    if (journey) journey.charges.push(charge);
+  }
   for (const journey of orders) {
     journey.serviceOrders.sort(byId((l) => l.item.soRef));
     journey.processes.sort(byId((l) => l.item.processId));
     journey.attempts.sort(byId((l) => l.item.attemptId));
+    journey.charges.sort((a, b) => a.chargeRef.localeCompare(b.chargeRef));
   }
   unresolved.serviceOrders.sort(byId((l) => l.item.soRef));
   unresolved.processes.sort(byId((l) => l.item.processId));

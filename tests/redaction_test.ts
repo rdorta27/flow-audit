@@ -38,7 +38,7 @@ async function inputIds(): Promise<string[]> {
 }
 
 const SECRET = { FLOW_AUDIT_REDACT_SECRET: "test-secret" };
-const FILES = ["findings.json", "findings.csv", "report.html", "quality.json"];
+const FILES = ["findings.json", "findings.csv", "report.html", "quality.json", "manifest.json"];
 
 Deno.test("a redacted run contains no raw id, carries the banner and a reversing table", async () => {
   const [a, b, plain] = await Promise.all([1, 2, 3].map(() => Deno.makeTempDir()));

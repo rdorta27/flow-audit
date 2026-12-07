@@ -5,7 +5,7 @@ import { correlate } from "../src/domain/correlation.ts";
 import { toFileShape } from "../src/domain/report_json.ts";
 import { validateReport } from "../src/domain/report_validator.ts";
 import { detectR04 } from "../src/domain/rules/r04.ts";
-import type { Order, ProvisioningAttempt, ServiceOrder } from "../src/domain/model.ts";
+import type { Finding, Order, ProvisioningAttempt, ServiceOrder } from "../src/domain/model.ts";
 import { assert, assertEquals } from "./assert.ts";
 import { auditStub, demoConfig } from "./stub_sources.ts";
 
@@ -170,15 +170,22 @@ Deno.test("every rate a rule reads is a row of the assumptions table", async () 
         },
       });
     const config = { ...demoConfig, rates: spy("rates"), thresholds: spy("thresholds") };
-    const finding = rule.detect(correlation.orders, config as unknown as typeof demoConfig, {
+    const detected = rule.detect(correlation.orders, config as unknown as typeof demoConfig, {
       correlation,
     });
-    if (!finding) continue;
-    const named = new Set(finding.cost.inputs.map((i) => i.key));
-    for (const key of touched) {
-      assert(named.has(key), `${rule.id} reads ${key} but does not list it in cost.inputs`);
-      assert(rows.has(key), `${rule.id} uses ${key}, which is not in the assumptions table`);
-      checked++;
+    const list: readonly Finding[] = detected == null
+      ? []
+      : Array.isArray(detected)
+      ? detected
+      : [detected];
+    if (list.length === 0) continue;
+    for (const finding of list) {
+      const named = new Set(finding.cost.inputs.map((i) => i.key));
+      for (const key of touched) {
+        assert(named.has(key), `${rule.id} reads ${key} but does not list it in cost.inputs`);
+        assert(rows.has(key), `${rule.id} uses ${key}, which is not in the assumptions table`);
+        checked++;
+      }
     }
   }
   assert(checked >= 4, "the spy saw the rules read their rates");

@@ -8,7 +8,13 @@ import { configFromFile } from "../src/domain/data_files.ts";
 
 export const DEMO = new URL("../data/demo/", import.meta.url).pathname;
 export const VALIDATION = new URL("./golden/validation/", import.meta.url).pathname;
-export const FILES = ["oms_orders.csv", "bpm_history.jsonl", "provisioning.jsonl", "catalog.json"];
+export const FILES = [
+  "oms_orders.csv",
+  "bpm_history.jsonl",
+  "provisioning.jsonl",
+  "catalog.json",
+  "billing.jsonl",
+];
 
 export type Edits = Record<string, (text: string) => string>;
 

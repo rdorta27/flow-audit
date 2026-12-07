@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type {
   Activity,
+  BillingCharge,
   Catalog,
   ImpactConfig,
   Order,
@@ -113,7 +114,12 @@ export const IMPACT_CONFIG: ImpactConfig = {
     },
     r02: {
       activationRequirements: [
-        { attribute: "capacity_profile", requiredBy: "PROV", viaTask: "capacity_check" },
+        {
+          attribute: "capacity_profile",
+          requiredBy: "PROV",
+          viaTask: "capacity_check",
+          confirmed: true,
+        },
       ],
     },
     r03: {
@@ -164,7 +170,23 @@ export const EXPECTED = {
     // The amendment is not a duplicate: it adds to `amendment_groups`, never to the 20.
     R04: { affected_orders: DUPLICATE_ORDERS, share_of_orders: 0.004, amendment_groups: 1 },
     R05: { affected_orders: WEAK_LINK_ORDERS, share_of_orders: 0.06 },
+    // Planted by the billing export and the later rules. Hours stay out of the total.
+    R06: { affected_orders: STUCK_ORDERS },
+    R07: { affected_orders: 40 },
+    R08: { affected_orders: 10 },
+    R09: { affected_orders: 15 },
+    R10: { affected_orders: WEAK_LINK_ORDERS },
+    R11: { affected_orders: 430 },
+    R12: { affected_orders: DUPLICATE_ORDERS },
+    R17: { affected_orders: 2 },
+    R21: { affected_orders: 10 },
+    C01: { records: 1 },
+    C02: { records: 1 },
+    C03: { records: 1 },
+    C04: { records: 1 },
+    C05: { records: 3 },
   },
+  billing_charges: 9661,
   /** Legitimate cases no rule may flag; each one is a count of orders. */
   cases: {
     normal_timer_orders: NORMAL_TIMER_ORDERS,
@@ -214,6 +236,12 @@ export type LegitCase =
   | "reusedSerials"
   | "amendments";
 
+/** Planted billing cohorts (indexes into the 5,000 orders). Healthy ranges, not defects of R01–R05. */
+export const UNBILLED = { from: 1600, to: 1640 };
+export const EARLY_BILL = { from: 1640, to: 1650 };
+export const CREDIT_WITHOUT_SUCCESS = { from: 1300, to: 1315 };
+export const EQUIPMENT_GAP = { from: 1650, to: 1660 };
+
 export interface DemoDataset {
   catalog: Catalog;
   orders: Order[];
@@ -222,6 +250,7 @@ export interface DemoDataset {
   processes: ProcessInstance[];
   activities: Activity[];
   attempts: ProvisioningAttempt[];
+  charges: BillingCharge[];
   defects: DemoDefects;
   meta: {
     seed: number;
@@ -267,9 +296,24 @@ function buildCatalog(): Catalog {
     ],
   });
 
-  return {
-    specs,
-    offers: [50, 100, 200].map((plan) => ({
+  // Hygiene rows (M3-15). None is sold on an order, so R02 does not move.
+  // SPEC-HYGIENE has capacity_profile, so overlap and stale are not also C05.
+  specs.push(
+    {
+      specId: "SPEC-HYGIENE",
+      name: "Hygiene spec",
+      serviceType: "residential-satellite-internet",
+      attributes: [{ name: "capacity_profile", type: "string", required: true, usedBy: prov }],
+    },
+    {
+      specId: "SPEC-ORPHAN",
+      name: "Spec nobody sells",
+      serviceType: "residential-satellite-internet",
+      attributes: [{ name: "capacity_profile", type: "string", required: true, usedBy: prov }],
+    },
+  );
+
+  const skyhome = [50, 100, 200].map((plan) => ({
       offerId: `OFFER-SKYHOME-${plan}`,
       name: `SkyHome ${plan}`,
       family: "SkyHome",
@@ -292,8 +336,123 @@ function buildCatalog(): Catalog {
           }]
           : []),
       ],
-    })),
+    }));
+
+  return {
+    specs,
+    offers: [
+      ...skyhome,
+      {
+        offerId: "OFFER-NOSPEC",
+        name: "Offer with no spec",
+        family: "Hygiene",
+        status: "active" as const,
+        versions: [{
+          version: "v1",
+          validFrom: "2026-01-01T00:00:00.000Z",
+          validTo: null,
+          priceUsd: 0,
+          specId: "SPEC-MISSING",
+        }],
+      },
+      {
+        offerId: "OFFER-OVERLAP",
+        name: "Offer with two live versions",
+        family: "Hygiene",
+        status: "active" as const,
+        versions: [
+          {
+            version: "v1",
+            validFrom: "2026-01-01T00:00:00.000Z",
+            validTo: "2026-12-01T00:00:00.000Z",
+            priceUsd: 0,
+            specId: "SPEC-HYGIENE",
+          },
+          {
+            version: "v2",
+            validFrom: "2026-06-01T00:00:00.000Z",
+            validTo: null,
+            priceUsd: 0,
+            specId: "SPEC-HYGIENE",
+          },
+        ],
+      },
+      {
+        offerId: "OFFER-STALE",
+        name: "Active offer outside the period",
+        family: "Hygiene",
+        status: "active" as const,
+        versions: [{
+          version: "v1",
+          validFrom: "2024-01-01T00:00:00.000Z",
+          validTo: "2025-01-01T00:00:00.000Z",
+          priceUsd: 0,
+          specId: "SPEC-HYGIENE",
+        }],
+      },
+    ],
   };
+}
+
+/** Billing lines for the planted cohorts. Charge refs are stable: orders sorted, then kind. */
+export function billingCharges(
+  dataset: Pick<DemoDataset, "orders" | "serviceOrders" | "attempts">,
+): BillingCharge[] {
+  const orderOfSo = new Map(dataset.serviceOrders.map((so) => [so.soRef, so.orderRef]));
+  const ordersOfSerial = new Map<string, string[]>();
+  for (const so of dataset.serviceOrders) {
+    if (!so.terminalSerial) continue;
+    ordersOfSerial.set(so.terminalSerial, [
+      ...(ordersOfSerial.get(so.terminalSerial) ?? []),
+      so.orderRef,
+    ]);
+  }
+  const successes = new Map<string, { started: number; ended: number; soRef?: string }[]>();
+  const note = (orderRef: string | undefined, attempt: ProvisioningAttempt) => {
+    if (!orderRef || attempt.state !== "succeeded") return;
+    const started = Date.parse(attempt.startedAt);
+    const ended = Date.parse(attempt.endedAt ?? attempt.startedAt);
+    if (Number.isNaN(started) || Number.isNaN(ended)) return;
+    const list = successes.get(orderRef) ?? [];
+    list.push({ started, ended, ...(attempt.soRef ? { soRef: attempt.soRef } : {}) });
+    successes.set(orderRef, list);
+  };
+  for (const attempt of dataset.attempts) {
+    if (attempt.soRef) note(orderOfSo.get(attempt.soRef), attempt);
+    else {
+      const owners = [...new Set(ordersOfSerial.get(attempt.serial) ?? [])];
+      if (owners.length === 1) note(owners[0], attempt);
+    }
+  }
+
+  const indexOf = (orderRef: string) => Number(orderRef.slice(4)) - 1000;
+  const charges: BillingCharge[] = [];
+  let n = 1;
+  const next = (orderRef: string, kind: BillingCharge["kind"], billedAt: string, soRef?: string) => {
+    charges.push({
+      chargeRef: `CHG-${n++}`,
+      orderRef,
+      ...(soRef ? { soRef } : {}),
+      billedAt,
+      kind,
+    });
+  };
+  for (const order of [...dataset.orders].sort((a, b) => a.orderRef.localeCompare(b.orderRef))) {
+    const index = indexOf(order.orderRef);
+    if (index >= CREDIT_WITHOUT_SUCCESS.from && index < CREDIT_WITHOUT_SUCCESS.to) {
+      next(order.orderRef, "credit", new Date(Date.parse(order.submittedAt) + HOUR).toISOString());
+      continue;
+    }
+    const first = (successes.get(order.orderRef) ?? []).sort((a, b) => a.started - b.started)[0];
+    if (!first) continue;
+    if (index >= UNBILLED.from && index < UNBILLED.to) continue;
+    const early = index >= EARLY_BILL.from && index < EARLY_BILL.to;
+    const billedAt = new Date(early ? first.started - 48 * HOUR : first.ended + HOUR).toISOString();
+    next(order.orderRef, "recurring", billedAt, first.soRef);
+    if (index >= EQUIPMENT_GAP.from && index < EQUIPMENT_GAP.to) continue;
+    next(order.orderRef, "equipment", billedAt, first.soRef);
+  }
+  return charges;
 }
 
 export function generateDemoDataset(): DemoDataset {
@@ -871,6 +1030,7 @@ export function generateDemoDataset(): DemoDataset {
     processes,
     activities,
     attempts,
+    charges: billingCharges({ orders, serviceOrders, attempts }),
     defects,
     meta: {
       seed: SEED,

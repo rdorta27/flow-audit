@@ -4,6 +4,17 @@ Version numbers mark progress towards a milestone (`0.4.0` Demo 1, `0.5.0` Clien
 `0.6.0` Order-to-cash); they are not semver. `core` and `site` share the number of each
 release.
 
+## 0.5.5 — 2026-11-12
+
+Candidate for Order-to-cash. The engine reads a billing export and reports the patterns beyond activation. Their hours stay out of the labelled total (977.6 h gross, 925.9 h net). Not tagged. The site's sixth-system journey (S-21) and the comprehension test (S-23) are still open.
+
+- A fifth export, `billing.jsonl` (9,661 charges on the demo): when billing started, credits and an equipment line. No amounts (M6-04, M1-06). The mapping has a `billing` block. A missing export does not count as "activated but not billed".
+- R06 stuck order (50) and R07 activated but not billed (40, days apart from hours). Also R08 billing before activation (10), R09 credit on a failed activation (15) and R21 equipment with no charge line (10) (M3-10, M3-11).
+- Activation, BPM and ordering families R10 to R20, and catalog hygiene C01 to C05 in its own section of the report. On the demo, R10 is 300, R11 is 430, R12 is 20, R17 is 2; the others find nothing in this dataset (M3-12 to M3-15).
+- A service order keeps every item. R02 counts an order once when one of several items lacks the attribute. A bundle line is stored and the report says it is not judged (M2-11). An unconfirmed R02 requirement is `to_validate` and stays out of the total; the demo confirms it, so R02 stays 4,167 orders and 347.3 h (M3-16). R01 still reports what it left out when every failure is excluded (M3-17). R01 is `R01@2` and R02 is `R02@2`.
+- The report lists every order a finding names, and the drawing of one order is still ORD-1005 (M4-08). `manifest.json` hashes the files that were written; a signature is added only when `FLOW_AUDIT_SIGN_KEY` is already permitted. Every report says whether the run was a full read or a sample (M5-16).
+- The how-to page, in English, Spanish and Portuguese, names `billing.jsonl` and the 9,661 rows the demo read (M5-17).
+
 ## 0.5.1 — 2026-11-04
 
 A report nobody can dismantle.
