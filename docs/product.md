@@ -30,12 +30,11 @@ tool, the portability of a document.
 
 ## Who it is for
 
-There is no commercial offer yet (D-17, D-18, D-19). Today an audit analyst prepares and runs the audit; a sponsor reads the report. The commercial shape further down is a target, not a current sale.
+There is no commercial offer ([ADR 0006](decisions/0006-open-source-technical-demo-no-commercial-offer.md)). Today an audit analyst prepares and runs the audit; a sponsor reads the report.
 
 - **Consultancies** that sell BSS/OSS assessments and need to deliver them faster, consistently and with traceable evidence.
 - **Transformation and internal audit teams** at operators that need a repeatable baseline before and after a change.
 
-If it is sold later, the buyer would be the consultancy, not the operator: a tool that makes their delivery cheaper, not a system they operate.
 
 | Role | What they need |
 |---|---|
@@ -135,22 +134,6 @@ the report must show:
 Three findings on one order, 69 hours of wall-clock time for a job that should take one.
 The report adds the other two in aggregate: the 48 h timer that leaves 50 orders stuck
 (R03) and the records that only a time window can join (R05).
-
-## Commercial shape
-
-> **Target shape, not a current offer.** Flow Audit is a proof of concept today (D-01);
-> nothing is sold yet and the public demo runs on simulated data.
-
-Sold per engagement, not as SaaS, in two stages:
-
-1. **Audit as a service (first).** The author delivers fixed-price audits directly, using
-   Flow Audit on the client's exports. Each engagement pays for itself and adds a real
-   case, a mapping and rules to the toolkit.
-2. **Toolkit licence (later).** Once the method is proven on real engagements, consultancies
-   license the toolkit, run it themselves and deliver a white-labelled report.
-
-In both stages the evidence never leaves the auditor's machine, which is what makes the
-engagement approvable.
 
 ## Engagement
 

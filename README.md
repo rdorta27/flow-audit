@@ -13,8 +13,8 @@ It does not implement, configure or monitor those systems. It observes them.
 
 ## Where we are
 
-The full picture, in Spanish and with every card's status, is in
-[`../specs/estado.html`](../specs/estado.html) (open it in a browser). Flow Audit is an
+What works today, what is simulated and what is missing is on the
+[status page](https://rdorta27.github.io/flow-audit-site/en/status/) of the site. Flow Audit is an
 open-source (MIT) technical demo under construction; there is no commercial offer.
 
 ### Real, simulated, missing
@@ -36,13 +36,31 @@ checks C01 to C05 are detected and stay out of that total (no money, D-21). On t
 simulated server, rules that need a catalog, process history or a billing export are not evaluated. Before any
 rule, a quality gate checks each file (`docs/architecture/quality.md`).
 
-**Where it goes:** **Demo 1** (0.4.0) is done. **Client-ready** (0.5.0) is done. **0.5.5** is the Order-to-cash candidate. **0.6.0** is the corrections after that, and the site still owes the sixth system (S-21) and the comprehension test (S-23). The plan is in
-[`../specs/backlog.md`](../specs/backlog.md); finished cards are in
-[`../specs/done/`](../specs/done/README.md).
+**Where it goes:** **Demo 1** (0.4.0) is done. **Client-ready** (0.5.0) is done. **0.5.5** is the Order-to-cash candidate. **0.6.0** is the corrections after that, and the site still owes the sixth system (S-21) and the comprehension test (S-23).
 
 ## Why
 
 A telecom order crosses four systems owned by four teams. Nobody owns the whole path, so nobody can say with evidence where orders get stuck or what the manual work costs. Audits today are interviews and spreadsheets; this makes them reproducible, traceable and quantified.
+
+## My role
+
+I designed Flow Audit and I maintain it alone. I defined the product scope, the architecture, the canonical data model and the detection rules R01 to R05 (signal, evidence and formula for each rule, in [`docs/architecture/rules.md`](docs/architecture/rules.md#rule-contract)). I designed the synthetic dataset of the fictional operator Ortelis Satellite, with defects planted on purpose and the expected counts in `data/demo/expected.json`. I wrote the acceptance checks and I review each release. The engine is deterministic: it uses no language model.
+
+## Decisions I made
+
+- **A local CLI that writes one static report, not a hosted service.** Client evidence must not leave the client machine, and the same exports must give the same numbers later. [ADR 0001](docs/decisions/0001-local-first-cli-static-report.md)
+- **Hexagonal layout, with the boundary as a test.** Rules stay testable without files, and the renderer cannot compute findings. [ADR 0002](docs/decisions/0002-hexagonal-layout-dependency-rule.md)
+- **A TMF stub of our own as the primary source, marked simulated.** The third-party candidate had a weak contract and an unclear license. [ADR 0003](docs/decisions/0003-tmf-stub-as-primary-source-and-typescript-adapters.md)
+- **MIT for the generic engine, with a tested third-party boundary.** A user must be able to evaluate the tool, and nothing third-party is vendored. [ADR 0004](docs/decisions/0004-mit-and-third-party-boundary.md)
+- **Orders affected lead; hours are an estimate; no money.** The minutes per case are example values, not measurements. [ADR 0005](docs/decisions/0005-orders-lead-hours-are-an-estimate-no-money.md)
+
+## How it was built
+
+The code was written with AI coding agents (Claude Code and Grok). I directed the work and led the review, and I own the design, the rules and the evaluation.
+
+## Status
+
+Early-stage technical demo, under construction (0.5.5 candidate, not tagged). All data is **synthetic** (5,000 made-up orders). Hours (977.6 h gross, 925.9 h net for R01 to R04) are an **estimate** from example rates, not a measurement at any operator.
 
 ## What it will do
 
@@ -92,7 +110,7 @@ shape and labelled simulated (M0-11). bss-oss-rust stays an optional, local-only
 check. Its license stays unclear and the author is not contacted (D-02), so it is never
 redistributed or used in the public demo, which runs on the stub.
 
-The plan is in [`../specs/backlog.md`](../specs/backlog.md):
+The plan:
 
 | Milestone | Goal | State |
 |---|---|---|
